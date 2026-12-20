@@ -1,0 +1,78 @@
+// Tang Nano 9K pins for zx-tang-hd (provisional, until the PCB is laid out).
+// Header J5 is the left row (pins 38 ... 57), J6 the right row.
+// Only 3.3 V pins are used for the bus: pins 79-86 on J6 are 1.8 V.
+
+IO_LOC  "clk" 52;
+IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// Shared bus to the A0-A7, A8-A15 and D0-D7 '245s (J5 pins 1-8). Pulled up
+// so the pins don't float while every '245 is off. Pins 36-39 also go to the
+// Tang Nano's microSD slot: leave the slot empty.
+IO_LOC  "sb[0]" 38;
+IO_PORT "sb[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[1]" 37;
+IO_PORT "sb[1]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[2]" 36;
+IO_PORT "sb[2]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[3]" 39;
+IO_PORT "sb[3]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[4]" 25;
+IO_PORT "sb[4]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[5]" 26;
+IO_PORT "sb[5]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[6]" 27;
+IO_PORT "sb[6]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "sb[7]" 28;
+IO_PORT "sb[7]" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// '245 controls (J5 pins 9-12)
+IO_LOC  "oe_al_n" 29;
+IO_PORT "oe_al_n" IO_TYPE=LVCMOS33;
+IO_LOC  "oe_ah_n" 30;
+IO_PORT "oe_ah_n" IO_TYPE=LVCMOS33;
+IO_LOC  "oe_d_n" 33;
+IO_PORT "oe_d_n" IO_TYPE=LVCMOS33;
+IO_LOC  "dir_d" 34;
+IO_PORT "dir_d" IO_TYPE=LVCMOS33;
+
+// Strobes from the control '245 (J5 pins 13-20). CLK on 35, a global clock pin.
+IO_LOC  "zx_iorq_n" 40;
+IO_PORT "zx_iorq_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_clk" 35;
+IO_PORT "zx_clk" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
+IO_LOC  "zx_rd_n" 41;
+IO_PORT "zx_rd_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_wr_n" 42;
+IO_PORT "zx_wr_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_mreq_n" 51;
+IO_PORT "zx_mreq_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_m1_n" 53;
+IO_PORT "zx_m1_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_int_n" 54;
+IO_PORT "zx_int_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC  "zx_reset_n" 55;
+IO_PORT "zx_reset_n" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+// On-board LEDs, active low, bank 3 at 1.8 V
+IO_LOC  "led[0]" 10;
+IO_PORT "led[0]" IO_TYPE=LVCMOS18;
+IO_LOC  "led[1]" 11;
+IO_PORT "led[1]" IO_TYPE=LVCMOS18;
+IO_LOC  "led[2]" 13;
+IO_PORT "led[2]" IO_TYPE=LVCMOS18;
+IO_LOC  "led[3]" 14;
+IO_PORT "led[3]" IO_TYPE=LVCMOS18;
+IO_LOC  "led[4]" 15;
+IO_PORT "led[4]" IO_TYPE=LVCMOS18;
+IO_LOC  "led[5]" 16;
+IO_PORT "led[5]" IO_TYPE=LVCMOS18;
+
+// HDMI connector: TMDS pairs (positive, negative)
+IO_LOC  "tmds_clk_p" 69,68;
+IO_PORT "tmds_clk_p" IO_TYPE=LVCMOS33D PULL_MODE=NONE DRIVE=8;
+IO_LOC  "tmds_d_p[0]" 71,70;
+IO_PORT "tmds_d_p[0]" IO_TYPE=LVCMOS33D PULL_MODE=NONE DRIVE=8;
+IO_LOC  "tmds_d_p[1]" 73,72;
+IO_PORT "tmds_d_p[1]" IO_TYPE=LVCMOS33D PULL_MODE=NONE DRIVE=8;
+IO_LOC  "tmds_d_p[2]" 75,74;
+IO_PORT "tmds_d_p[2]" IO_TYPE=LVCMOS33D PULL_MODE=NONE DRIVE=8;

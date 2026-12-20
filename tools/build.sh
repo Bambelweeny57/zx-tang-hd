@@ -3,16 +3,18 @@
 #
 #   tools/build.sh splash          # or blinky: writes build/<design>.fs
 #   tools/build.sh splash --load   # build, then load into the FPGA's SRAM
+#   tools/build.sh splash --flash  # build, then write it to the board's flash
 #
 # --load lasts until power-off: the board's flash (and whatever bitstream is
-# in it) is left alone. Flash writes are deliberately not offered here.
+# in it) is left alone. --flash replaces the bitstream in flash, so the design
+# starts at every power-up: only use it on a Tang Nano that is ours to wipe.
 #
 # Needs OSS CAD Suite in D:/Github/Tools/oss-cad-suite (or set OSS_CAD), and
 # for --load the Tang Nano's USB interface 0 on the WinUSB driver (Zadig).
 set -e
 
 design=$1
-[ -n "$design" ] || { echo "usage: $0 blinky|splash [--load]"; exit 1; }
+[ -n "$design" ] || { echo "usage: $0 <design> [--load | --flash]"; exit 1; }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The tools are Windows programs: give them D:/... paths, not Git Bash /d/...
@@ -29,9 +31,14 @@ export PYTHONWARNINGS=ignore
 mkdir -p "$out"
 cd "$src"
 
+# The design's own files plus the shared ones in fpga/common (font.v is
+# included by splash.v, not compiled on its own).
+common="$root/fpga/common"
+sources="$(ls *.v | tr '\n' ' ') $(ls "$common"/*.v | grep -v '/font\.v$' | tr '\n' ' ')"
+
 echo "== yosys: synthesis"
 yosys -q -l "$out/$design-yosys.log" \
-    -p "read_verilog -I. $(ls *.v | grep -v '^font\.v$' | tr '\n' ' '); synth_gowin -top top -json $out/$design.json"
+    -p "read_verilog -I. -I$common $sources; synth_gowin -top top -json $out/$design.json"
 
 echo "== nextpnr: place and route"
 nextpnr-himbaechel -q -l "$out/$design-pnr.log" \
@@ -46,4 +53,7 @@ echo "   $out/$design.fs"
 if [ "$2" = "--load" ]; then
     echo "== openFPGALoader: loading into SRAM (not flash)"
     openFPGALoader -b tangnano9k "$out/$design.fs"
+elif [ "$2" = "--flash" ]; then
+    echo "== openFPGALoader: writing to flash (replaces what is there)"
+    openFPGALoader -b tangnano9k -f "$out/$design.fs"
 fi

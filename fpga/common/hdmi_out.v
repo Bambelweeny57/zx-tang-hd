@@ -10,6 +10,7 @@ module hdmi_clocks (
     input  clk27,
     output clk_pix,      // 27 MHz
     output clk_ser,      // 135 MHz
+    output clk_bus,      // 67.5 MHz, for the Spectrum bus logic
     output locked
 );
     rPLL #(
@@ -17,13 +18,14 @@ module hdmi_clocks (
         .DEVICE("GW1NR-9C"),
         .IDIV_SEL(0),      // /1
         .FBDIV_SEL(4),     // x5   -> 135 MHz
-        .ODIV_SEL(4)       // VCO = 135 x 4 = 540 MHz
+        .ODIV_SEL(4),      // VCO = 135 x 4 = 540 MHz
+        .DYN_SDIV_SEL(2)   // CLKOUTD = 135 / 2 = 67.5 MHz
     ) pll (
         .CLKIN(clk27),
         .CLKOUT(clk_ser),
         .LOCK(locked),
         .CLKOUTP(),
-        .CLKOUTD(),
+        .CLKOUTD(clk_bus),
         .CLKOUTD3(),
         .RESET(1'b0),
         .RESET_P(1'b0),

@@ -1,2 +1,3 @@
 # Build output from tools/build.sh
 build/
+__pycache__/

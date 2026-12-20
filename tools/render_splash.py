@@ -17,7 +17,7 @@ from pathlib import Path
 
 W, H = 720, 576
 ROOT = Path(__file__).resolve().parent.parent
-SPLASH = ROOT / "fpga" / "splash"
+SPLASH = ROOT / "fpga" / "common"
 OSS_CAD = Path(os.environ.get("OSS_CAD", "D:/Github/Tools/oss-cad-suite"))
 
 TESTBENCH = """
