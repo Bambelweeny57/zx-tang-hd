@@ -79,8 +79,11 @@ detection is untested (no bus interface yet). No schematic yet.
   characters the splash uses; add any new character there first).
 - `tools/build.sh <design> [--load]`: yosys, nextpnr-himbaechel, gowin_pack into `build/`
   (git-ignored); `--load` puts it in SRAM with openFPGALoader.
-- Check picture changes by simulating `splash.v` in iverilog and writing a frame to an image
-  before loading on the board.
+- `tools/render_splash.py [out.png]`: simulates `splash.v` in iverilog and writes one frame to
+  `docs/splash.png` (standard library only). Use it to check picture changes before loading.
+- `tools/make_banner.py`: draws `docs/banner.png` (1280 x 440, README banner) from
+  `docs/splash.png`. Needs Pillow: `pip install --target` into the scratch folder and set
+  PYTHONPATH. Re-run both after changing the splash.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising
