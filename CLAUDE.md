@@ -8,8 +8,10 @@ workflow (branch + compare link, commit only when asked, tell before flashing) a
 `~/.claude/CLAUDE.md`.
 
 Status (2026-12-20): open-source toolchain installed; the HDMI boot splash (`fpga/splash`,
-720x576p50) works on the user's TV, loaded into SRAM from a standalone Tang Nano 9K. Spectrum
-detection is untested (no bus interface yet). No schematic yet.
+720x576p50) works on the user's TV from a standalone Tang Nano 9K. The full design (`fpga/zxhd`:
+bus interface, shadow screen, border, 128K paging, ULAplus) passes simulation
+(`tools/sim_zxhd.py`) but has not met a Spectrum. Schematic and both PCBs are generated in
+`hardware/kicad` (DRC clean), not yet ordered or built.
 
 ## Target hardware
 - The user's ZX Spectrum 48K and 128K, PAL 50 Hz.
@@ -21,16 +23,25 @@ detection is untested (no bus interface yet). No schematic yet.
   D0 71,70, D1 73,72, D2 75,74. They only support emulated LVDS: `ELVDS_OBUF`, not `TLVDS_OBUF`
   (gowin_pack rejects that).
 - The user built a Tang Nano 9K VDP for the JFF MSX1 before (TN-VDP), with the same 74LVC245s.
-  The board's flash still holds the TN-VDP bitstream: load ours into SRAM only, never flash,
-  unless the user asks. Where the TN-VDP files are is not known yet: ask before redoing pin
-  assignments or bus wiring from scratch.
+  They have about ten Tang Nanos; the one on the desk came out of the MSX and may be wiped (it
+  now has the splash in flash). Still say before loading or flashing.
+- Headers (chip side up, USB-C away from you): J5 on the left, J6 on the right, both with pin 1
+  at the USB-C end; rows 22.86 mm apart. J5 pins 1-22 = FPGA 38, 37, 36, 39, 25, 26, 27, 28,
+  29, 30, 33, 34, 40, 35, 41, 42, 51, 53, 54, 55, 56, 57; 23/24 = HDMI clock -/+ (leave alone).
+  J6: 1 = FPGA 63, 2-9 = 86-79 (1.8 V), 10 = 77, 11 = 76, 12-17 = HDMI D2+/-, D1+/-, D0+/-,
+  18 = +5V, 19 = 48, 20 = 49, 21 = 31, 22 = 32, 23 = GND, 24 = +3V3. FPGA 36-39 also go to the
+  microSD slot (10k pull-ups): leave it empty.
 
-## Bus interface (see README "Level shifting")
-- Four 74LVC245 at 3.3 V (5 V tolerant): 2 for A0-A15 and 1 for /MREQ, /IORQ, /RD, /WR, /M1,
-  /RFSH, CLK + spare, all in only. 1 for D0-D7, both ways: /OE high by default, driven towards
-  the Spectrum only during an I/O read of the ULAplus data port (`0xFF3B`), so it never fights
-  the ULA or the Z80.
-- Open question: whether the Tang Nano 9K has enough free pins for 32 bus signals plus HDMI.
+## Bus interface (see README "Bus interface")
+- Four 74LVC245 (DIP-20, socketed) at 3.3 V from the Tang Nano, 5 V tolerant. U4 always on:
+  /IORQ, CLK, /RD, /WR, /MREQ, /M1, /INT, /RESET to their own FPGA pins. U1 (A0-A7), U2
+  (A8-A15) and U3 (D0-D7) share SB0-SB7 (J5 pins 1-8): /OE each from the FPGA (10k pull-ups),
+  U3's DIR too (10k pull-down; high = towards the Spectrum).
+- `zx_bus.v` runs at 67.5 MHz: on a write strobe it reads the groups in turn (4 clocks each,
+  about 220 ns in all; the Z80's /WR is low at least 286 ns). For IN from `0xFF3B` it turns U3
+  round, driving only while the raw /IORQ and /RD pins are low.
+- The pins are in `fpga/zxhd/zxhd.cst`; `hardware/kicad/check_netlist.py` checks the board's
+  Tang Nano header against it. Change both together.
 - On the 48K the edge connector carries the CPU side of the data bus. The ULA's own screen fetches
   happen behind the isolating resistors and can't be seen there, so the screen has to be rebuilt
   from CPU writes, not by watching the ULA.
@@ -71,19 +82,41 @@ detection is untested (no bus interface yet). No schematic yet.
 
 ## Code layout
 - `fpga/blinky/`: toolchain check, walks a light along the LEDs.
-- `fpga/splash/`: `top.v` (timing, LEDs), `hdmi_out.v` (clocks, serialisers), `tmds_encoder.v`,
-  `splash.v` (the picture, drawn from the beam position), `zx_detect.v` (Spectrum CLK present?),
-  `font.v` (generated), `splash.cst` (pins). Spectrum CLK is on pin 25 for now: provisional
-  until the bus pin-out is decided.
+- `fpga/splash/`: the splash on its own: `top.v` (timing, LEDs), `splash.cst` (pins; its
+  Spectrum CLK on pin 25 predates the bus pin-out).
 - `tools/make_font.py`: writes `font.v` from ASCII-art glyphs (our own bold 8x8 font, only the
   characters the splash uses; add any new character there first).
-- `tools/build.sh <design> [--load]`: yosys, nextpnr-himbaechel, gowin_pack into `build/`
-  (git-ignored); `--load` puts it in SRAM with openFPGALoader.
+- `fpga/common/`: shared by the designs (hdmi_out, tmds_encoder, splash, font, zx_detect).
+  `hdmi_clocks` also gives the 67.5 MHz bus clock.
+- `fpga/zxhd/`: the full design. `top.v` (timing, splash/Spectrum switch, LEDs), `zx_core.v`
+  (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
+  detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
+  `ram_2c.v`, `zxhd.cst`, `sim/tb_zxhd.v` (Z80 and '245 models).
+- `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`.
+- `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
+  `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash.
 - `tools/render_splash.py [out.png]`: simulates `splash.v` in iverilog and writes one frame to
   `docs/splash.png` (standard library only). Use it to check picture changes before loading.
 - `tools/make_banner.py`: draws `docs/banner.png` (1280 x 440, README banner) from
   `docs/splash.png`. Needs Pillow: `pip install --target` into the scratch folder and set
   PYTHONPATH. Re-run both after changing the splash.
+
+## PCB (`hardware/kicad`, KiCad 10, adapted from vgm-soundcard's scripts)
+- Decided with the user 2026-12-20: 2-layer, all through-hole. The main board (75 x 72 mm)
+  stands upright behind the Spectrum; the user's 2x28 through-hole edge socket (same family as
+  the ZXEightyZON's 23-way one: rows 5.08 mm apart, 1.0 mm holes, body 72.64 x 9.4 mm, but with
+  longer tails) goes through it, mouth to the Spectrum, along the bottom. All parts on the back
+  (F.Cu in KiCad = the side facing away from the Spectrum): Tang Nano across the top (J5 row
+  lower, USB-C left, HDMI right as seen from behind), '245s below, low parts (R1-R4, D1, C5)
+  under the Tang Nano. Seen from behind, edge position 1 is on the right, row b on top.
+- The socket's tails are bent onto a separate finger board (71 x 32 mm; b row on top, a row
+  underneath, slot at 5) that passes every pin on behind, deep enough to clear a case.
+- Power: Spectrum +5V (edge a3) through a 1N5817 to Tang J6 pin 18; the '245s from J6 pin 24.
+- Scripts: `gen_schematic.py` (any Python) -> `check_netlist.py` -> `gen_pcb.py` ->
+  `route_pcb.py` (Freerouting, Java 25 in `D:/Github/Tools`) -> `gen_fingers.py` ->
+  `export_fab.py`; all but the first two with KiCad's Python. They overwrite: once the user
+  edits in KiCad by hand, stop running them.
+- To check before ordering: the finger board's width (71 mm) against a peripheral's socket.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising

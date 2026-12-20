@@ -17,7 +17,7 @@ module top (
     output [2:0] tmds_d_p, tmds_d_n
 );
     wire clk_pix, clk_ser, locked;
-    hdmi_clocks clocks (.clk27(clk), .clk_pix(clk_pix), .clk_ser(clk_ser), .locked(locked));
+    hdmi_clocks clocks (.clk27(clk), .clk_pix(clk_pix), .clk_ser(clk_ser), .clk_bus(), .locked(locked));
 
     // 720 x 576p50 timing: 864 x 625 total at 27 MHz, both syncs negative
     localparam H_ACTIVE = 720, H_FP = 12, H_SYNC = 64, H_TOTAL = 864;

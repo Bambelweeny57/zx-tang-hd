@@ -1,0 +1,288 @@
+"""Make the main board (zx-tang-hd.kicad_pcb) from the schematic's netlist, with the parts placed.
+
+    "C:/Program Files/KiCad/10.0/bin/python.exe" gen_pcb.py
+
+Run with KiCad's own Python (it has the pcbnew module). The netlist is exported from the
+schematic with kicad-cli, so the pads' nets always follow the schematic.
+
+The board stands upright behind the Spectrum. Coordinates are as seen from behind, looking at
+the back of the board (F.Cu, where every part goes): x from the left edge, y down from the top
+edge, which is the top of the board. The 2x28 edge socket (J1) sits on the other side (B), mouth
+towards the Spectrum, along the bottom edge; its tails come through to this side and are bent
+onto the finger board (gen_fingers.py). Seen from behind, position 1 (A14/A15) is on the right
+and row b (the Spectrum's component side) is the upper row.
+
+The Tang Nano 9K lies across the top on two 1x24 sockets, chip side out: its J5 row (the bus)
+is the lower one, USB-C out of the left edge and HDMI out of the right edge.
+
+The edge socket's footprint is drawn here and written to the project library zx_tang_hd.pretty.
+Writes the board and a picture of it (zx-tang-hd-top.png). Overwrites the board: once routing
+starts by hand in KiCad, stop running this.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from sexp import parse, find, first, unq  # noqa: E402
+
+NAME = "zx-tang-hd"
+LIB = "zx_tang_hd"
+KICAD_CLI = "C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
+FP_DIR = "C:/Program Files/KiCad/10.0/share/kicad/footprints"
+LOCAL_LIB = os.path.join(HERE, LIB + ".pretty")
+
+W, H = 75.0, 72.0           # board size, mm
+PITCH = 2.54
+EDGE_Y = H - 5.5            # J1's centre line: the Spectrum's PCB is level with it
+
+# The edge socket, measured from the ZXEightyZON's 23-way one (same family, 2x28 here): rows
+# 5.08 mm apart, 1.0 mm holes, body 2.54 * 28 + 1.52 = 72.64 mm long, 9.4 mm thick, 15.24 mm deep.
+EDGE_ROWS = 5.08
+EDGE_BODY = (28 * PITCH + 1.52, 9.4)
+
+# Tang Nano 9K: 69 x 25.4 mm (taken as centred on its header rows), rows 22.86 mm apart
+TANG_ROW_J6, TANG_ROW_J5 = 3.5, 3.5 + 22.86
+TANG_PIN1_X = W / 2 - 11.5 * PITCH         # its pin 1s at the USB end (left)
+TANG_SIZE = (69.0, 25.4)
+
+CHIP_Y = 33.0               # the '245s' pin 1
+
+# reference labels moved from where the footprint puts them: (x, y) on the board, mm
+REF_AT = {"C1": (21.06, CHIP_Y - 2.2), "C4": (35.56, CHIP_Y - 2.2), "C3": (50.06, CHIP_Y - 2.2),
+          "C2": (64.56, CHIP_Y - 2.2), "J5": (TANG_PIN1_X - 2.9, TANG_ROW_J5),
+          "J6": (TANG_PIN1_X - 2.9, TANG_ROW_J6),
+          "R1": (25.0, 7.4), "R2": (29.0, 7.4), "R3": (33.0, 7.4), "R4": (37.0, 7.4)}
+
+# ref -> (x, y, rotation in degrees) of the footprint's origin (pin 1 for DIPs and headers)
+PLACE = {
+    "J1": (W / 2, EDGE_Y, 0),
+    # Tang Nano sockets: rotated so pin 1 is on the left and the pins run to the right
+    "J6": (TANG_PIN1_X, TANG_ROW_J6, 90),
+    "J5": (TANG_PIN1_X, TANG_ROW_J5, 90),
+    # the '245s upright, pin 1 at the top left: A side (Tang Nano) left column, B side right
+    "U1": (10.0, CHIP_Y, 0), "U4": (24.5, CHIP_Y, 0), "U3": (39.0, CHIP_Y, 0), "U2": (53.5, CHIP_Y, 0),
+    # their 100n caps, upright in the gap to the right of each chip's VCC pin
+    "C1": (21.06, CHIP_Y, 270), "C4": (35.56, CHIP_Y, 270), "C3": (50.06, CHIP_Y, 270),
+    "C2": (64.56, CHIP_Y, 270),
+    # under the Tang Nano (low parts only, it sits 8.5 mm up on its sockets)
+    "D1": (52.0, 9.0, 0), "C5": (52.0, 14.0, 0),
+    "R1": (25.0, 9.5, 270), "R2": (29.0, 9.5, 270), "R3": (33.0, 9.5, 270), "R4": (37.0, 9.5, 270),
+    "H1": (4.5, 46.0, 0), "H2": (W - 4.5, 46.0, 0),
+}
+
+
+def mm(v):
+    return pcbnew.FromMM(v)
+
+
+def netlist():
+    """-> components {ref: (footprint, value, symbol uuid, {field: text})}, nets {name: [(ref, pin)]}"""
+    out = os.path.join(tempfile.gettempdir(), NAME + "-pcb.net")
+    subprocess.run([KICAD_CLI, "sch", "export", "netlist", "--format", "kicadsexpr", "-o", out,
+                    os.path.join(HERE, NAME + ".kicad_sch")], check=True, capture_output=True)
+    root = parse(open(out, encoding="utf-8").read())[0]
+    comps = {}
+    for c in find(first(root, "components"), "comp"):
+        ref = unq(first(c, "ref")[1])
+        fp = first(c, "footprint")
+        fields = {}
+        for f in find(first(c, "fields") or [], "field"):
+            fields[unq(first(f, "name")[1])] = unq(f[2]) if len(f) > 2 else ""
+        comps[ref] = (unq(fp[1]) if fp else "", unq(first(c, "value")[1]),
+                      unq(first(c, "tstamps")[1]), fields)
+    nets = {}
+    for n in find(first(root, "nets"), "net"):
+        name = unq(first(n, "name")[1])        # label nets keep the schematic's "/" prefix
+        nets[name] = [(unq(first(nd, "ref")[1]), unq(first(nd, "pin")[1])) for nd in find(n, "node")]
+    return comps, nets
+
+
+def line(fp, layer, x1, y1, x2, y2, w=0.12):
+    s = pcbnew.PCB_SHAPE(fp)
+    s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+    s.SetStart(pcbnew.VECTOR2I(mm(x1), mm(y1)))
+    s.SetEnd(pcbnew.VECTOR2I(mm(x2), mm(y2)))
+    s.SetLayer(layer)
+    s.SetWidth(mm(w))
+    fp.Add(s)
+
+
+def rect(fp, layer, x1, y1, x2, y2, w=0.12):
+    r = pcbnew.PCB_SHAPE(fp)
+    r.SetShape(pcbnew.SHAPE_T_RECT)
+    r.SetStart(pcbnew.VECTOR2I(mm(x1), mm(y1)))
+    r.SetEnd(pcbnew.VECTOR2I(mm(x2), mm(y2)))
+    r.SetLayer(layer)
+    r.SetWidth(mm(w))
+    fp.Add(r)
+
+
+def text(parent, s, x, y, size=0.8, layer=pcbnew.F_SilkS, angle=0, mirror=False):
+    t = pcbnew.PCB_TEXT(parent)
+    t.SetText(s)
+    t.SetLayer(layer)
+    t.SetTextAngleDegrees(angle)
+    t.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+    t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+    t.SetTextThickness(mm(size * 0.15))
+    t.SetMirrored(mirror)
+    t.SetKeepUpright(True)
+    parent.Add(t)
+    return t
+
+
+def edge_x(i):
+    """x of edge position i (1-28) from the socket's centre, seen from behind: 1 on the right."""
+    return -(i - 14.5) * PITCH
+
+
+def edge_footprint(board):
+    """Through-hole 2x28 edge socket, key at position 5 (no pins there). Body on the back (B)."""
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetFPID(pcbnew.LIB_ID(LIB, "Spectrum_Edge_2x28_THT"))
+    fp.SetLibDescription("ZX Spectrum expansion socket, 2x28 2.54 mm through-hole, key at 5, "
+                         "body on the back of the board")
+    for row, y in (("b", -EDGE_ROWS / 2), ("a", EDGE_ROWS / 2)):
+        for i in range(1, 29):
+            if i == 5:
+                continue
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber(f"{row}{i}")
+            pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
+            pad.SetShape(pcbnew.PAD_SHAPE_RECT if i == 1 else pcbnew.PAD_SHAPE_CIRCLE)
+            pad.SetSize(pcbnew.VECTOR2I(mm(1.7), mm(1.7)))
+            pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+            pad.SetLayerSet(pad.PTHMask())
+            pad.SetPosition(pcbnew.VECTOR2I(mm(edge_x(i)), mm(y)))
+            fp.Add(pad)
+    bw, bh = EDGE_BODY
+    rect(fp, pcbnew.B_Fab, -bw / 2, -bh / 2, bw / 2, bh / 2, w=0.1)
+    rect(fp, pcbnew.B_SilkS, -bw / 2 - 0.1, -bh / 2 - 0.1, bw / 2 + 0.1, bh / 2 + 0.1)
+    rect(fp, pcbnew.B_CrtYd, -bw / 2 - 0.3, -bh / 2 - 0.3, bw / 2 + 0.3, bh / 2 + 0.3, w=0.05)
+    # the key: a bar across position 5 on the body's side, KEY on the tails' side
+    line(fp, pcbnew.B_SilkS, edge_x(5), -1.6, edge_x(5), 1.6, w=0.3)
+    # row letters and the end numbers, on this side (the tails' side)
+    text(fp, "b", edge_x(1) + 1.9, -EDGE_ROWS / 2, size=1.0)
+    text(fp, "a", edge_x(1) + 1.9, EDGE_ROWS / 2, size=1.0)
+    text(fp, "1", edge_x(1), 0, size=0.8)
+    text(fp, "28", edge_x(28), 0, size=0.8)
+    text(fp, "KEY", edge_x(5), 0, size=0.8, angle=90)
+    fp.Reference().SetVisible(False)
+    fp.Value().SetLayer(pcbnew.B_Fab)
+    fp.Value().SetMirrored(True)
+    return fp
+
+
+def write_library():
+    io = pcbnew.PCB_IO_MGR.FindPlugin(pcbnew.PCB_IO_MGR.KICAD_SEXP)
+    os.makedirs(LOCAL_LIB, exist_ok=True)   # (FootprintLibCreate is broken in the KiCad 10 binding)
+    io.FootprintSave(LOCAL_LIB, edge_footprint(pcbnew.BOARD()))
+
+
+def outline(board, x1, y1, x2, y2):
+    pts = [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+        seg = pcbnew.PCB_SHAPE(board)
+        seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        seg.SetStart(pcbnew.VECTOR2I(mm(ax), mm(ay)))
+        seg.SetEnd(pcbnew.VECTOR2I(mm(bx), mm(by)))
+        seg.SetLayer(pcbnew.Edge_Cuts)
+        seg.SetWidth(mm(0.1))
+        board.Add(seg)
+
+
+def main():
+    write_library()
+    comps, nets = netlist()
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(2)
+    netinfo = {}
+    for name in sorted(nets):
+        ni = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(ni)
+        netinfo[name] = ni
+    pad_net = {(r, p): n for n, nodes in nets.items() for r, p in nodes}
+
+    for ref, (fpname, value, uuid, fields) in sorted(comps.items()):
+        lib, name = fpname.split(":")
+        path = LOCAL_LIB if lib == LIB else os.path.join(FP_DIR, lib + ".pretty")
+        fp = pcbnew.FootprintLoad(path, name)
+        if fp is None:
+            raise SystemExit(f"{ref}: footprint {fpname} not found")
+        fp.SetFPID(pcbnew.LIB_ID(lib, name))
+        fp.SetPath(pcbnew.KIID_PATH("/" + uuid))     # links the part to its schematic symbol
+        for fname, ftext in fields.items():
+            if fname == "Description":
+                fp.SetLibDescription(ftext)
+                fp.GetField(pcbnew.FIELD_T_DESCRIPTION).SetText(ftext)
+            elif fname == "Datasheet":
+                fp.GetField(pcbnew.FIELD_T_DATASHEET).SetText(ftext)
+            elif fname not in ("Reference", "Value", "Footprint"):
+                fp.SetField(fname, ftext)
+                fp.GetField(fname).SetVisible(False)
+        x, y, rot = PLACE[ref]
+        fp.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+        fp.SetOrientationDegrees(rot)
+        fp.SetReference(ref)
+        if ref in REF_AT:
+            fp.Reference().SetTextAngleDegrees(0)
+            fp.Reference().SetPosition(pcbnew.VECTOR2I(mm(REF_AT[ref][0]), mm(REF_AT[ref][1])))
+        fp.SetValue(value)
+        board.Add(fp)
+        for pad in fp.Pads():
+            n = pad_net.get((ref, pad.GetNumber()))
+            if n:
+                pad.SetNet(netinfo[n])
+
+    # the Tang Nano sockets must run left to right from pin 1
+    for ref in ("J5", "J6"):
+        fp = board.FindFootprintByReference(ref)
+        p1 = fp.FindPadByNumber("1").GetPosition()
+        p24 = fp.FindPadByNumber("24").GetPosition()
+        if not (p24.x > p1.x and p24.y == p1.y):
+            raise SystemExit(f"{ref} runs the wrong way: pin 1 {p1}, pin 24 {p24}")
+
+    outline(board, 0, 0, W, H)
+
+    # the Tang Nano's outline and which way round it goes
+    tx1, ty1 = W / 2 - TANG_SIZE[0] / 2, (TANG_ROW_J6 + TANG_ROW_J5) / 2 - TANG_SIZE[1] / 2
+    tx2, ty2 = tx1 + TANG_SIZE[0], ty1 + TANG_SIZE[1]
+    r = pcbnew.PCB_SHAPE(board)
+    r.SetShape(pcbnew.SHAPE_T_RECT)
+    r.SetStart(pcbnew.VECTOR2I(mm(tx1), mm(ty1 - 0.6)))
+    r.SetEnd(pcbnew.VECTOR2I(mm(tx2), mm(ty2 + 0.6)))
+    r.SetLayer(pcbnew.F_SilkS)
+    r.SetWidth(mm(0.15))
+    board.Add(r)
+    mid = (ty1 + ty2) / 2
+    text(board, "USB-C", tx1 + 2.0, mid, size=1.2, angle=90)
+    text(board, "HDMI", tx2 - 2.0, mid, size=1.2, angle=90)
+    text(board, "TANG NANO 9K, CHIP SIDE OUT", W / 2, 21.5, size=1.0)
+
+    # the front (towards the Spectrum), behind the Tang Nano where there are few tracks:
+    # name and links, in the gaps between the rows of pads
+    for s, y, size in (("HDMI and ULAplus for the ZX Spectrum. This side faces the Spectrum.", 6.4, 1.0),
+                       ("ZX-TANG-HD", 20.4, 2.5), ("github.com/Bambelweeny57/zx-tang-hd", 23.8, 1.0)):
+        text(board, s, W / 2, y, size=size, layer=pcbnew.B_SilkS, mirror=True)
+
+    have = {(fp.GetReference(), p.GetNumber()) for fp in board.GetFootprints() for p in fp.Pads()}
+    missing = [rp for rp, n in pad_net.items() if rp not in have and not n.startswith("unconnected-")]
+    if missing:
+        raise SystemExit(f"pins with no pad: {missing}")
+
+    path = os.path.join(HERE, NAME + ".kicad_pcb")
+    board.Save(path)
+    print(f"{len(comps)} parts, {len(nets)} nets -> {path}")
+    png = os.path.join(HERE, NAME + "-top.png")
+    subprocess.run([KICAD_CLI, "pcb", "render", "--side", "top", "--width", "1400", "--height", "1400",
+                    "--quality", "basic", "-o", png, path], check=True, capture_output=True)
+    print("picture:", png)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,154 @@
+// The Spectrum's video state, rebuilt from the bus events (67.5 MHz domain).
+//
+//  - Screen writes: memory writes to 0x4000-0x5AFF (RAM bank 5), and on a 128K
+//    to 0xC000-0xDAFF while bank 5 or 7 is paged in there, go to the shadow
+//    screen memory (bank 5 at 0x0000, bank 7 at 0x2000 in our RAM).
+//  - Border: bits 0-2 of OUT to any even port. Recorded against Spectrum time
+//    (T-states since /INT) in 4 T-state slots, so the video side can draw
+//    loading stripes and other mid-frame border changes where they happened.
+//    Two records: one is written during a Spectrum frame while the picture
+//    shows the other, complete one; they swap at /INT, so the border never
+//    tears where the picture overtakes the Spectrum.
+//  - 48K or 128K: told apart by the frame length (69888 T at 3.5 MHz =
+//    19.968 ms, or 70908 T at 3.5469 MHz = 19.992 ms).
+//  - 128K paging: port 0x7FFD (A15 = 0, A1 = 0), bits 0-2 the bank at 0xC000,
+//    bit 3 the screen (bank 7 if set), bit 5 locks paging until reset.
+//    Ignored on a 48K, so 48K software can't confuse it.
+//  - ULAplus: register port 0xBF3B, data port 0xFF3B; 64-entry palette and the
+//    mode register (bit 0 = palette on). Reading 0xFF3B returns the selected
+//    register's value. /RESET turns the palette off.
+//  - FLASH: swaps every 16 frames (counted from /INT).
+module zx_ula (
+    input             clk,          // 67.5 MHz
+    input             int_n,        // raw pins from the control '245
+    input             reset_n,
+    input             ev_memw,
+    input             ev_iow,
+    input      [15:0] ev_addr,
+    input       [7:0] ev_data,
+    output      [7:0] rd_value,     // for IN 0xFF3B
+
+    // shadow screen memory write port (16K x 8)
+    output reg        vram_we = 1'b0,
+    output reg [13:0] vram_addr = 0,
+    output reg  [7:0] vram_data = 0,
+    // border slots write port: one 3-bit colour per 4 T-states, and which
+    // of the two records is being written (the other one is complete)
+    output     [15:0] bord_addr,
+    output reg        bord_buf = 1'b0,
+    output      [2:0] bord_data,
+    // palette write port
+    output reg        pal_we = 1'b0,
+    output reg  [5:0] pal_addr = 0,
+    output reg  [7:0] pal_data = 0,
+
+    output reg        model128 = 1'b0,
+    output reg  [5:0] page = 6'd0,
+    output            ulaplus_on,
+    output            flash
+);
+    // ---- /INT and /RESET into our clock domain
+    reg [2:0] s_int = 3'b111;
+    reg [1:0] s_reset = 2'b11;
+    always @(posedge clk) begin
+        s_int   <= {s_int[1:0], int_n};
+        s_reset <= {s_reset[0], reset_n};
+    end
+    wire int_start = !s_int[1] && s_int[2];
+    wire in_reset  = !s_reset[1];
+
+    // ---- frame length (48K or 128K) and FLASH
+    // 48K: 19.968 ms = 1347840 clocks; 128K: 19.992 ms = 1349428. Split at 1348634.
+    localparam [20:0] FRAME_128K = 21'd1348634;
+    reg [20:0] since_int = 0;
+    reg  [4:0] frames = 0;
+    always @(posedge clk) begin
+        if (int_start) begin
+            bord_buf  <= !bord_buf;
+            model128  <= since_int > FRAME_128K;
+            since_int <= 0;
+            frames    <= frames + 1'b1;
+        end else if (since_int != 21'h1FFFFF)
+            since_int <= since_int + 1'b1;
+    end
+    assign flash = frames[4];
+
+    // ---- Spectrum time: T-states since /INT, from a phase accumulator.
+    // The CPU clock on the edge connector stops during memory contention, so
+    // it can't be counted; real time is what the border needs anyway.
+    // Increment per 67.5 MHz clock, 24-bit fraction: f_cpu / 67.5 MHz * 2^24.
+    localparam [23:0] INC_48K  = 24'd869930;    // 3.5 MHz
+    localparam [23:0] INC_128K = 24'd881587;    // 3.5469 MHz
+    reg [16:0] tstate = 0;
+    reg [23:0] tfrac  = 0;
+    always @(posedge clk) begin
+        if (int_start) begin
+            tstate <= 0;
+            tfrac  <= 0;
+        end else begin
+            {tstate, tfrac} <= {tstate, tfrac} + (model128 ? INC_128K : INC_48K);
+        end
+    end
+
+    // ---- border: the current colour is written into its slot continuously
+    reg [2:0] border = 3'd7;
+    assign bord_addr = {bord_buf, tstate[16:2]};
+    assign bord_data = border;
+
+    // ---- ULAplus registers
+    reg [7:0] ureg  = 8'h00;     // selected register (group and entry)
+    reg [7:0] umode = 8'h00;     // mode register
+    assign ulaplus_on = umode[0];
+
+    // Our own copy of the palette for reading it back
+    reg [7:0] pal_copy [0:63];
+    reg [7:0] pal_read = 0;
+    always @(posedge clk) begin
+        if (pal_we) pal_copy[pal_addr] <= pal_data;
+        pal_read <= pal_copy[ureg[5:0]];
+    end
+    assign rd_value = (ureg[7:6] == 2'b00) ? pal_read :
+                      (ureg[7:6] == 2'b01) ? umode : 8'h00;
+
+    // ---- screen writes: which of our two banks, if any?
+    wire [12:0] offset    = ev_addr[12:0];
+    wire        in_screen = !ev_addr[13] && offset < 13'h1B00;   // first 6912 bytes of the 16K
+    wire        at_4000   = ev_addr[15:14] == 2'b01;
+    wire        at_c000   = ev_addr[15:14] == 2'b11 && model128;
+    wire        c000_is5  = page[2:0] == 3'd5;
+    wire        c000_is7  = page[2:0] == 3'd7;
+
+    always @(posedge clk) begin
+        vram_we <= 1'b0;
+        pal_we  <= 1'b0;
+
+        if (in_reset) begin
+            page  <= 6'd0;
+            ureg  <= 8'h00;
+            umode <= 8'h00;
+        end else begin
+            if (ev_memw && in_screen && (at_4000 || (at_c000 && (c000_is5 || c000_is7)))) begin
+                vram_we   <= 1'b1;
+                vram_addr <= {at_c000 && c000_is7, offset};
+                vram_data <= ev_data;
+            end
+
+            if (ev_iow) begin
+                if (!ev_addr[0])
+                    border <= ev_data[2:0];
+                if (model128 && !ev_addr[15] && !ev_addr[1] && !page[5])
+                    page <= ev_data[5:0];
+                if (ev_addr == 16'hBF3B)
+                    ureg <= ev_data;
+                if (ev_addr == 16'hFF3B) begin
+                    if (ureg[7:6] == 2'b00) begin
+                        pal_we   <= 1'b1;
+                        pal_addr <= ureg[5:0];
+                        pal_data <= ev_data;
+                    end else if (ureg[7:6] == 2'b01)
+                        umode <= ev_data;
+                end
+            end
+        end
+    end
+endmodule
