@@ -7,14 +7,23 @@ later hi-def graphics and colour for existing games. The user's general preferen
 workflow (branch + compare link, commit only when asked, tell before flashing) are in
 `~/.claude/CLAUDE.md`.
 
-Status (2026-12-20): placeholder README and MIT licence only. No HDL, schematic or toolchain yet.
+Status (2026-12-20): open-source toolchain installed; the HDMI boot splash (`fpga/splash`,
+720x576p50) works on the user's TV, loaded into SRAM from a standalone Tang Nano 9K. Spectrum
+detection is untested (no bus interface yet). No schematic yet.
 
 ## Target hardware
 - The user's ZX Spectrum 48K and 128K, PAL 50 Hz.
-- Tang Nano 9K: Gowin GW1NR-9 (GW1NR-LV9QN88PC6/I5), 27 MHz crystal, on-board HDMI connector,
-  64 Mbit PSRAM in the package, USB-JTAG for programming. 3.3 V I/O.
-- The user built a Tang Nano 9K VDP for the JFF MSX1 before, with the same 74LVC245s. Where its
-  files are is not known yet: ask before redoing pin assignments or bus wiring from scratch.
+- Tang Nano 9K: Gowin GW1NR-9 (GW1NR-LV9QN88PC6/I5, nextpnr family GW1N-9C), 27 MHz crystal
+  (pin 52), on-board HDMI connector, 64 Mbit PSRAM in the package, USB-JTAG (an FT2232-style
+  BL702, VID:PID 0403:6010) for programming.
+- Pins: LEDs 10, 11, 13-16 (active low) and the two buttons are in bank 3, which is **1.8 V**
+  (`IO_TYPE=LVCMOS18`); the header and HDMI pins are 3.3 V. HDMI pairs (p,n): clock 69,68,
+  D0 71,70, D1 73,72, D2 75,74. They only support emulated LVDS: `ELVDS_OBUF`, not `TLVDS_OBUF`
+  (gowin_pack rejects that).
+- The user built a Tang Nano 9K VDP for the JFF MSX1 before (TN-VDP), with the same 74LVC245s.
+  The board's flash still holds the TN-VDP bitstream: load ours into SRAM only, never flash,
+  unless the user asks. Where the TN-VDP files are is not known yet: ask before redoing pin
+  assignments or bus wiring from scratch.
 
 ## Bus interface (see README "Level shifting")
 - Four 74LVC245 at 3.3 V (5 V tolerant): 2 for A0-A15 and 1 for /MREQ, /IORQ, /RD, /WR, /M1,
@@ -52,19 +61,39 @@ Status (2026-12-20): placeholder README and MIT licence only. No HDL, schematic 
   `(FLASH*2 + BRIGHT)*16 + INK`, paper = the same `+ 8 + PAPER`. There is no flashing. The border
   uses the CLUT 0 paper entries (`8 + border colour`).
 
-## Video output (to decide)
-- The Spectrum is 50 Hz, so a 50 Hz HDMI mode avoids judder: 720x576p50 has a 27 MHz pixel clock,
-  the same as the Tang Nano's crystal. 1280x720p50 (74.25 MHz pixels) is the other candidate.
-- The Gowin parts make TMDS with the rPLL and OSER10 serialisers (pixel clock x 5 for DDR).
+## Video output
+- The Spectrum is 50 Hz, so a 50 Hz HDMI mode avoids judder. The splash uses 720x576p50
+  (CEA-861 mode 17: 864 x 625 total, H 12/64/68, V 5/5/39, both syncs negative), whose 27 MHz
+  pixel clock matches the crystal. 1280x720p50 (74.25 MHz pixels) is still an option for later.
+- Plain DVI (no data islands). rPLL 27 -> 135 MHz (IDIV 0, FBDIV 4, ODIV 4: VCO 540 MHz),
+  CLKDIV /5 back to the 27 MHz pixel clock so the two are in phase, OSER10 per channel.
+  Channel 0 blue + {vsync, hsync}, 1 green, 2 red.
+
+## Code layout
+- `fpga/blinky/`: toolchain check, walks a light along the LEDs.
+- `fpga/splash/`: `top.v` (timing, LEDs), `hdmi_out.v` (clocks, serialisers), `tmds_encoder.v`,
+  `splash.v` (the picture, drawn from the beam position), `zx_detect.v` (Spectrum CLK present?),
+  `font.v` (generated), `splash.cst` (pins). Spectrum CLK is on pin 25 for now: provisional
+  until the bus pin-out is decided.
+- `tools/make_font.py`: writes `font.v` from ASCII-art glyphs (our own bold 8x8 font, only the
+  characters the splash uses; add any new character there first).
+- `tools/build.sh <design> [--load]`: yosys, nextpnr-himbaechel, gowin_pack into `build/`
+  (git-ignored); `--load` puts it in SRAM with openFPGALoader.
+- Check picture changes by simulating `splash.v` in iverilog and writing a frame to an image
+  before loading on the board.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising
   what a game writes to the screen and substituting replacement art from the PSRAM or flash.
 
 ## Tools
-- No FPGA toolchain installed yet. Options: Gowin EDA (Education edition, the vendor tools) or
-  the open-source flow (Yosys + nextpnr-himbaechel + openFPGALoader, e.g. from OSS CAD Suite).
-  Ask the user which before installing anything. Downloads go in `D:/Github/Tools/_dl`.
+- Open-source flow, chosen 2026-12-20 (not Gowin EDA): OSS CAD Suite 2026-12-20 in
+  `D:/Github/Tools/oss-cad-suite` (Yosys 0.72, nextpnr-himbaechel, gowin_pack, openFPGALoader
+  1.2.0, iverilog, verilator, gtkwave). In bash put its `bin` and `lib` on PATH; the tools are
+  Windows programs, so paths inside yosys scripts must be `D:/...`, not `/d/...` (`cygpath -m`).
+  Downloads go in `D:/Github/Tools/_dl`.
+- openFPGALoader needs the Tang Nano's USB interface 0 on the WinUSB driver (Zadig); with the
+  stock FTDI driver it fails with "unable to open ftdi device".
 - Programming the Tang Nano (SRAM or flash) is writing to hardware: tell the user first.
 - KiCad for the PCB; FreeCAD for any case (see `~/.claude/CLAUDE.md`).
 - No system Python: `~/.platformio/penv/Scripts/python.exe` for any helper scripts.
