@@ -7,10 +7,10 @@ later hi-def graphics and colour for existing games. The user's general preferen
 workflow (branch + compare link, commit only when asked, tell before flashing) are in
 `~/.claude/CLAUDE.md`.
 
-Status (2026-12-20): open-source toolchain installed; the HDMI boot splash (`fpga/splash`,
-720x576p50) works on the user's TV from a standalone Tang Nano 9K. The full design (`fpga/zxhd`:
-bus interface, shadow screen, border, 128K paging, ULAplus) passes simulation
-(`tools/sim_zxhd.py`) but has not met a Spectrum. Schematic and both PCBs are generated in
+Status (2026-12-21): open-source toolchain installed. The full design (`fpga/zxhd`: bus
+interface, shadow screen, border, 128K paging, ULAplus) passes simulation (`tools/sim_zxhd.py`),
+meets timing, and is in the desk Tang Nano's flash: standalone it boots to the splash on the
+user's TV (720x576p50). It has not met a Spectrum. Schematic and both PCBs are generated in
 `hardware/kicad` (DRC clean), not yet ordered or built.
 
 ## Target hardware
@@ -24,7 +24,7 @@ bus interface, shadow screen, border, 128K paging, ULAplus) passes simulation
   (gowin_pack rejects that).
 - The user built a Tang Nano 9K VDP for the JFF MSX1 before (TN-VDP), with the same 74LVC245s.
   They have about ten Tang Nanos; the one on the desk came out of the MSX and may be wiped (it
-  now has the splash in flash). Still say before loading or flashing.
+  now has `zxhd` in flash). Still say before loading or flashing.
 - Headers (chip side up, USB-C away from you): J5 on the left, J6 on the right, both with pin 1
   at the USB-C end; rows 22.86 mm apart. J5 pins 1-22 = FPGA 38, 37, 36, 39, 25, 26, 27, 28,
   29, 30, 33, 34, 40, 35, 41, 42, 51, 53, 54, 55, 56, 57; 23/24 = HDMI clock -/+ (leave alone).
@@ -87,7 +87,9 @@ bus interface, shadow screen, border, 128K paging, ULAplus) passes simulation
 - `tools/make_font.py`: writes `font.v` from ASCII-art glyphs (our own bold 8x8 font, only the
   characters the splash uses; add any new character there first).
 - `fpga/common/`: shared by the designs (hdmi_out, tmds_encoder, splash, font, zx_detect).
-  `hdmi_clocks` also gives the 67.5 MHz bus clock.
+  `hdmi_clocks` also gives the 67.5 MHz bus clock. The splash shows `VERSION` (4 characters,
+  in `splash.v`) bottom right: bump it for every build that goes on a board, so the user can
+  see which one is running (V0.1 in flash on 2026-12-21).
 - `fpga/zxhd/`: the full design. `top.v` (timing, splash/Spectrum switch, LEDs), `zx_core.v`
   (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
   detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
