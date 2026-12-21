@@ -18,6 +18,13 @@ is the lower one, USB-C out of the left edge and HDMI out of the right edge.
 The edge socket's footprint is drawn here and written to the project library zx_tang_hd.pretty.
 Writes the board and a picture of it (zx-tang-hd-top.png). Overwrites the board: once routing
 starts by hand in KiCad, stop running this.
+
+    "C:/Program Files/KiCad/10.0/bin/python.exe" gen_pcb.py --signature
+
+only lays out the side facing the Spectrum again on the existing board (name, link and the
+signature: the Submeson Brain logo, copied from the ZXEightyZON into zx_tang_hd.pretty, with the
+rev and designer), leaving the parts and tracks alone; it clears stitching vias from under the
+signature, refills the pours, runs DRC and renders that side (zx-tang-hd-bottom.png).
 """
 import os
 import subprocess
@@ -37,6 +44,15 @@ FP_DIR = "C:/Program Files/KiCad/10.0/share/kicad/footprints"
 LOCAL_LIB = os.path.join(HERE, LIB + ".pretty")
 
 W, H = 75.0, 72.0           # board size, mm
+
+# The side facing the Spectrum (B), in one row between the Tang Nano's socket rows, read from
+# that side as: signature lines, name and link, logo (in board coordinates, mirrored: the lines
+# at the right, the logo at the left). No pads there: R1-R4 and D1/C5 stop above y 18.
+BACK_TEXT = (("HDMI and ULAplus for the ZX Spectrum. This side faces the Spectrum.", W / 2, 6.4, 1.0),
+             ("ZX-TANG-HD", 30.0, 20.4, 2.5), ("github.com/Bambelweeny57/zx-tang-hd", 30.0, 23.8, 1.0))
+SIGNATURE = ("ZX-TANG-HD rev 1.0", "Designed by Bambelweeny57", "for Submeson Brain Corporation")
+SIGN_AT = (60.5, 18.2)      # the lines' top centre (1 mm text, line 0.15 mm: the board maker's minimum)
+LOGO_AT = (6.5, 20.0)       # the logo's centre (10 x 10 mm)
 PITCH = 2.54
 EDGE_Y = H - 5.5            # J1's centre line: the Spectrum's PCB is level with it
 
@@ -196,6 +212,75 @@ def outline(board, x1, y1, x2, y2):
         board.Add(seg)
 
 
+def back_side(board):
+    """The front (towards the Spectrum), behind the Tang Nano where there are few tracks: name,
+    link and signature. Items already there are moved, not replaced (removing items makes the
+    KiCad 10 Python binding lose track of types)."""
+    have = {d.GetText(): d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT)}
+    sig = "\n".join(SIGNATURE)
+    for s, x, y, size in BACK_TEXT + ((sig, SIGN_AT[0], SIGN_AT[1], 1.0),):
+        t = have.get(s) or text(board, s, x, y, size=size, layer=pcbnew.B_SilkS, mirror=True)
+        t.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+        if s == sig:
+            t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_TOP)
+    fp = next((f for f in board.GetFootprints() if f.GetFPID().GetLibItemName() == "SBCLogo"), None)
+    if fp is None:
+        fp = pcbnew.FootprintLoad(LOCAL_LIB, "SBCLogo")
+        fp.SetFPID(pcbnew.LIB_ID(LIB, "SBCLogo"))
+        fp.SetReference("G1")
+        board.Add(fp)
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+    fp.SetPosition(pcbnew.VECTOR2I(mm(LOGO_AT[0]), mm(LOGO_AT[1])))
+
+
+def signature_boxes(board, margin=0.6):
+    """Where the signature is (logo and lines, with a margin), as (x1, y1, x2, y2) in mm: kept
+    clear of stitching vias, which would show through the silkscreen as bumps."""
+    boxes = []
+    items = [fp for fp in board.GetFootprints() if fp.GetFPID().GetLibItemName() == "SBCLogo"]
+    items += [d for d in board.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and "Submeson" in d.GetText()]
+    for it in items:
+        bb = it.GetBoundingBox(False) if isinstance(it, pcbnew.FOOTPRINT) else it.GetBoundingBox()
+        boxes.append((bb.GetLeft() / 1e6 - margin, bb.GetTop() / 1e6 - margin,
+                      bb.GetRight() / 1e6 + margin, bb.GetBottom() / 1e6 + margin))
+    return boxes
+
+
+def in_boxes(boxes, x, y):
+    return any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in boxes)
+
+
+def clear_stitching(board):
+    """Removes the GND stitching vias (no track ends on them) under the signature."""
+    boxes = signature_boxes(board)
+    ends = {(p.x, p.y) for t in board.GetTracks() if t.GetClass() == "PCB_TRACK" for p in (t.GetStart(), t.GetEnd())}
+    gone = [v for v in board.GetTracks() if v.GetClass() == "PCB_VIA" and v.GetNetname() == "GND"
+            and (v.GetPosition().x, v.GetPosition().y) not in ends
+            and in_boxes(boxes, v.GetPosition().x / 1e6, v.GetPosition().y / 1e6)]
+    for v in gone:
+        board.Remove(v)
+    return len(gone)
+
+
+def signature_only():
+    path = os.path.join(HERE, NAME + ".kicad_pcb")
+    board = pcbnew.LoadBoard(path)
+    back_side(board)
+    for x1, y1, x2, y2 in signature_boxes(board):
+        print(f"signature x {x1:.1f}..{x2:.1f}, y {y1:.1f}..{y2:.1f} (with margin)")
+    print("stitching vias removed from under it:", clear_stitching(board))
+    board.Save(path)
+    # refill the GND pours where the vias were, and check: by kicad-cli (after Remove() the
+    # binding crashes on board.Zones())
+    drc = os.path.join(HERE, NAME + "-drc.txt")
+    subprocess.run([KICAD_CLI, "pcb", "drc", "--refill-zones", "--save-board", "--schematic-parity",
+                    "-o", drc, path], check=True, capture_output=True)
+    png = os.path.join(HERE, NAME + "-bottom.png")
+    subprocess.run([KICAD_CLI, "pcb", "render", "--side", "bottom", "--width", "1400", "--height", "1400",
+                    "--quality", "basic", "-o", png, path], check=True, capture_output=True)
+    print("DRC:", drc, "\npicture:", png)
+
+
 def main():
     write_library()
     comps, nets = netlist()
@@ -264,11 +349,7 @@ def main():
     text(board, "HDMI", tx2 - 2.0, mid, size=1.2, angle=90)
     text(board, "TANG NANO 9K, CHIP SIDE OUT", W / 2, 21.5, size=1.0)
 
-    # the front (towards the Spectrum), behind the Tang Nano where there are few tracks:
-    # name and links, in the gaps between the rows of pads
-    for s, y, size in (("HDMI and ULAplus for the ZX Spectrum. This side faces the Spectrum.", 6.4, 1.0),
-                       ("ZX-TANG-HD", 20.4, 2.5), ("github.com/Bambelweeny57/zx-tang-hd", 23.8, 1.0)):
-        text(board, s, W / 2, y, size=size, layer=pcbnew.B_SilkS, mirror=True)
+    back_side(board)
 
     have = {(fp.GetReference(), p.GetNumber()) for fp in board.GetFootprints() for p in fp.Pads()}
     missing = [rp for rp, n in pad_net.items() if rp not in have and not n.startswith("unconnected-")]
@@ -285,4 +366,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    signature_only() if "--signature" in sys.argv else main()

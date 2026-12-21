@@ -119,6 +119,17 @@ user's TV (720x576p50). It has not met a Spectrum. Schematic and both PCBs are g
   `export_fab.py`; all but the first two with KiCad's Python. They overwrite: once the user
   edits in KiCad by hand, stop running them.
 - To check before ordering: the finger board's width (71 mm) against a peripheral's socket.
+- Ordering (decided 2026-12-21): both boards go in one order with the vgm-soundcard PCB, in the
+  new year. Rev 1 is also the test bed: problems found on it go into rev 2.
+- Signature on the side facing the Spectrum (2026-12-21, user's wish, as on the ZXEightyZON):
+  the Submeson Brain logo (footprint SBCLogo, copied from zxeightyzon/src/SBCLogo.pretty,
+  silkscreen) and "ZX-TANG-HD rev 1.0 / Designed by Bambelweeny57 / for Submeson Brain
+  Corporation", in one row with the name and link (`BACK_TEXT`, `SIGN_AT`, `LOGO_AT` in
+  gen_pcb.py). `gen_pcb.py --signature` lays that side out on the routed board, clears stitching
+  vias from under the signature and refills (route_pcb.py leaves that area clear). Removing
+  items through KiCad 10's Python binding breaks it for the rest of the run (types lost, crashes
+  on board.Zones()): update items in place, and refill with kicad-cli
+  (`pcb drc --refill-zones --save-board`).
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising
