@@ -72,7 +72,7 @@ The boards are made by scripts, so the netlist, the FPGA pins and the layout sta
 |---|---|
 | `gen_schematic.py` | the schematic, from its connection table |
 | `check_netlist.py` | checks KiCad's netlist against the table, and the Tang Nano header against `zxhd.cst` |
-| `gen_pcb.py` | places the main board's parts (and draws the edge socket's footprint) |
+| `gen_pcb.py` | places the main board's parts (and draws the edge socket's footprint); `--signature` only lays out the name, link and Submeson Brain logo on the side facing the Spectrum |
 | `route_pcb.py` | routes it with [Freerouting](https://github.com/freerouting/freerouting), pours ground, runs DRC |
 | `gen_fingers.py` | draws the finger board |
 | `export_fab.py` | Gerbers and drill files for both boards, in `fab/` |

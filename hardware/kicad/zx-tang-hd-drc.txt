@@ -1,12 +1,24 @@
 ** Drc report for zx-tang-hd.kicad_pcb **
-** Created on 2026-12-20T22:49:33 **
+** Created on 2026-12-21T20:03:49 **
 ** Report includes: Errors, Warnings **
 
 ** Found 0 DRC violations **
 
 ** Found 0 unconnected pads **
 
-** Found 0 Footprint errors **
+** Found 4 Footprint errors **
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ
+    Local override; warning
+    @(4.5000 mm, 46.0000 mm): Footprint H1
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ
+    Local override; warning
+    @(70.5000 mm, 46.0000 mm): Footprint H2
+[net_conflict]: No pad found for pin a5 in schematic
+    Local override; warning
+    @(37.5000 mm, 66.5000 mm): Footprint J1
+[net_conflict]: No pad found for pin b5 in schematic
+    Local override; warning
+    @(37.5000 mm, 66.5000 mm): Footprint J1
 
 ** Ignored checks **
     - Footprint has no courtyard defined
