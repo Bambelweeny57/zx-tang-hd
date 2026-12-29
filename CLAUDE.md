@@ -7,11 +7,11 @@ later hi-def graphics and colour for existing games. The user's general preferen
 workflow (branch + compare link, commit only when asked, tell before flashing) are in
 `~/.claude/CLAUDE.md`.
 
-Status (2026-12-21): open-source toolchain installed. The full design (`fpga/zxhd`: bus
-interface, shadow screen, border, 128K paging, ULAplus) passes simulation (`tools/sim_zxhd.py`),
-meets timing, and is in the desk Tang Nano's flash: standalone it boots to the splash on the
-user's TV (720x576p50). It has not met a Spectrum. Schematic and both PCBs are generated in
-`hardware/kicad` (DRC clean), not yet ordered or built.
+Status (2026-12-29): the full design (`fpga/zxhd`: bus interface, shadow screen, border, 128K
+paging, ULAplus) works on a real 48K on a rev 1 main board (no finger board): the (c) message,
+typed text, the border and the lower screen's attributes all come out right over HDMI
+(720x576p50), seen through the capture card. Not tried yet: FLASH, games, the 128K, ULAplus.
+V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kicad`.
 
 ## Target hardware
 - The user's ZX Spectrum 48K and 128K, PAL 50 Hz.
@@ -130,6 +130,22 @@ user's TV (720x576p50). It has not met a Spectrum. Schematic and both PCBs are g
   items through KiCad 10's Python binding breaks it for the rest of the run (types lost, crashes
   on board.Zones()): update items in place, and refill with kicad-cli
   (`pcb drc --refill-zones --save-board`).
+- Rev 1 bring-up (2026-12-29): boards here. Built without the finger board (the long-tail
+  sockets are kept for later), '245s not fitted yet. No shorts; on USB the splash shows
+  (3.3V on the sockets, D1 blocks USB from the Spectrum: 4.7V there is leakage, 0V into 10k).
+  From the Spectrum the Tang Nano often fails to start (3.3V at 0V, no LEDs, the USB chip's
+  orange LED off) until its button is pressed, and plugging HDMI in can crash it. Likely
+  cause: the 8.5 mm sockets are loose (the Tang has popped out under the HDMI cable's weight)
+  and J6 pin 23 is the Tang's only GND pin (3.3V read 3.47V against our GND under load). The
+  Tang's buttons only go to FPGA pins 3/4 and its TMI7003C regulators' EN pins are tied to
+  +5V (Sipeed schematic 3674), so the button can only help by moving the board. Fixed by
+  round-pin female headers to match this Tang's round pins (same day; about 10 mm still clear
+  above C5, the tallest part): now it starts every time. That is a BOM change only
+  (J5/J6 value "Tang J5/J6: 1x24 round-pin strip"); the board stays rev 1. Ideas only if a later
+  revision is ever needed for other reasons: a second GND to the Tang, support for the HDMI end.
+- The capture card ("USB3 Video") passes the picture to the TV; grab frames with ffmpeg dshow
+  (imageio-ffmpeg in the scratch folder, 1280x720). Only the card, never the laptop's camera or
+  microphone. A powered HDMI input back-feeds an unpowered Tang Nano (faint LEDs).
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising

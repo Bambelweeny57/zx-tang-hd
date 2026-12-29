@@ -7211,7 +7211,7 @@
 				)
 			)
 		)
-		(property "Value" "Tang Nano J5"
+		(property "Value" "Tang J5: 1x24 round-pin strip"
 			(at 370.84 109.22 0)
 			(effects
 				(font
@@ -7780,7 +7780,7 @@
 				)
 			)
 		)
-		(property "Value" "Tang Nano J6"
+		(property "Value" "Tang J6: 1x24 round-pin strip"
 			(at 370.84 226.06 0)
 			(effects
 				(font

@@ -44,6 +44,8 @@ FP_R = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 FP_C = "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm"
 FP_DIP20 = "Package_DIP:DIP-20_W7.62mm_Socket_LongPads"
 FP_SOCK24 = "Connector_PinSocket_2.54mm:PinSocket_1x24_P2.54mm_Vertical"
+# Fit machined round-pin socket strips (like a cut IC socket) to suit round-pin Tang headers:
+# the tall square-pin sockets were loose and the Tang lost its only GND pin (rev 1, 2026-12-29).
 FP_EDGE = PROJECT_LIB + ":Spectrum_Edge_2x28_THT"        # drawn by gen_pcb.py
 FP_HOLE = "MountingHole:MountingHole_3.2mm_M3"
 LVC245 = "SN74LVC245A"
@@ -54,8 +56,8 @@ PARTS = {
     "U2": ("74xx:74LS245", LVC245, FP_DIP20, (104, 26)),     # A8-A15
     "U3": ("74xx:74LS245", LVC245, FP_DIP20, (70, 66)),      # D0-D7, both ways
     "U4": ("74xx:74LS245", LVC245, FP_DIP20, (104, 66)),     # strobes, CLK
-    "J5": ("Connector_Generic:Conn_01x24", "Tang Nano J5", FP_SOCK24, (146, 30)),
-    "J6": ("Connector_Generic:Conn_01x24", "Tang Nano J6", FP_SOCK24, (146, 76)),
+    "J5": ("Connector_Generic:Conn_01x24", "Tang J5: 1x24 round-pin strip", FP_SOCK24, (146, 30)),
+    "J6": ("Connector_Generic:Conn_01x24", "Tang J6: 1x24 round-pin strip", FP_SOCK24, (146, 76)),
     "D1": ("Diode:1N5817", "1N5817", "Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal", (56, 100)),
     "R1": ("Device:R", "10k", FP_R, (72, 100)),
     "R2": ("Device:R", "10k", FP_R, (78, 100)),

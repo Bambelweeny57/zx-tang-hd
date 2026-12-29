@@ -3809,7 +3809,7 @@
 				)
 			)
 		)
-		(property "Value" "Tang Nano J5"
+		(property "Value" "Tang J5: 1x24 round-pin strip"
 			(at 0 61.19 90)
 			(layer "F.Fab")
 			(uuid "396d813e-f5e4-4400-91d3-2b71b9fafb61")
@@ -4264,7 +4264,7 @@
 				)
 			)
 		)
-		(property "Value" "Tang Nano J6"
+		(property "Value" "Tang J6: 1x24 round-pin strip"
 			(at 0 61.19 90)
 			(layer "F.Fab")
 			(uuid "6a983205-d28b-4230-b356-590696dd9a7a")
