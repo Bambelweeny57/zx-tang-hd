@@ -102,6 +102,10 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
   (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
   detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
   `ram_2c.v`, `zxhd.cst`, `sim/tb_zxhd.v` (Z80 and '245 models).
+- `spectrum/zxhd_test.asm` -> `zxhd_test.tap` (sjasmplus, run in `spectrum/`): a test tape that
+  needs no typing. Loops: FLASH (border blue), 128K paging bank 5/7 incl. writes via 0xC000
+  (border green, 128K only), ULAplus read-back and palette on/off (border magenta). Checked in
+  ZEsarUX (48k and 128k with `--enableulaplus`, screens via ZRCP `save-screen`) 2026-12-29.
 - `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`.
 - `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
   `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash.
@@ -154,6 +158,28 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
 - The capture card ("USB3 Video") passes the picture to the TV; grab frames with ffmpeg dshow
   (imageio-ffmpeg in the scratch folder, 1280x720). Only the card, never the laptop's camera or
   microphone. A powered HDMI input back-feeds an unpowered Tang Nano (faint LEDs).
+
+## Case (planned 2026-12-29, not started)
+- The user sets the edge socket's legs about 3 mm proud of the board, so the board's solder side
+  is about 5-6 mm from the Spectrum's back; they will do the same on a second board with the
+  long-tail sockets and the finger board, so one case fits both (makers can leave the finger
+  board out).
+- About 8 mm from the board's bottom edge to the desk. Design: a flat bottom plate over the
+  solder side with a rectangular cut-out for the edge socket, thin strips underneath that taper
+  towards the Spectrum (slight tilt, like an old joystick interface); a box cover sliding over
+  the back with a slot; HDMI cut-out on the side away from the Spectrum's power socket; M3 pan
+  head screws (user has 6-40 mm) through the board's two mounting holes into M3 heat-set inserts
+  (4.4 mm OD, three lengths). "HD" logo and the Spectrum stripes on the plate over the
+  Spectrum's body. FreeCAD script with named dimensions, like TouchDuino's `tools/*_case.py`.
+- Measurements still needed from the user: desk to edge-connector centre on each machine (48K,
+  Harlequin, +2, +2B), Spectrum back to solder side, component side to the top of the Tang with
+  USB-C and HDMI plugged in, room beside the board each side, the insert lengths.
+
+## +2A/+2B/+3 (not tried)
+- The user has a grey +2 (same as the 128K) and a black +2B (+2A design) in the loft, if they
+  still work. `zx_ula.v` decodes 0x7FFD as A15 = 0, A1 = 0, which also catches the +2A's 0x1FFD
+  writes (the ROM writes it at boot): also require A14 = 1 (as the +2A decodes). The +2B is the
+  test for it; +2A special (all-RAM) paging modes are not handled.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising
