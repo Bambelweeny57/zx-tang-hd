@@ -8,9 +8,17 @@ workflow (branch + compare link, commit only when asked, tell before flashing) a
 `~/.claude/CLAUDE.md`.
 
 Status (2026-12-29): the full design (`fpga/zxhd`: bus interface, shadow screen, border, 128K
-paging, ULAplus) works on a real 48K on a rev 1 main board (no finger board): the (c) message,
-typed text, the border and the lower screen's attributes all come out right over HDMI
-(720x576p50), seen through the capture card. Not tried yet: FLASH, games, the 128K, ULAplus.
+paging, ULAplus) works on a rev 1 main board (no finger board), seen through the capture card:
+- 48K: the (c) message, typing, the border, the lower screen's attributes, Manic Miner (loading
+  stripes, title, the demo's levels, frame by frame clean).
+- 128K on the user's Harlequin 128K (Amstrad +2 ROM): the menu matches its own display pixel for
+  pixel, LED 2 (128K) lights, Marauder's loading screen is right.
+- The TV must be set to 4:3 for this input (plain DVI sends no aspect ratio); then it matches the
+  machine's own PAL picture. Later: real HDMI with an AVI InfoFrame (4:3), and sound over HDMI.
+- Not tried yet: screen paging (bank 7), FLASH (a key on the user's 48K is faulty), ULAplus.
+  For paging, change only bit 3 and keep BANKM (23388) in step, e.g.
+  `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
+  ROM 0 and bank 0 under 128 BASIC and resets it.
 V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kicad`.
 
 ## Target hardware
