@@ -27,7 +27,9 @@ module tb;
   wire control, ear;
   zx_link dut (.clk(clk), .rx(rx), .tx(tx), .x(x), .model128(1'b1), .page(6'h0F),
                .border(3'd5), .umode(8'h01), .borrow(borrow), .vram_addr(vaddr), .vram_q(vq),
-               .pal_addr(paddr), .pal_q(pq), .keys(keys), .control(control), .ear(ear));
+               .pal_addr(paddr), .pal_q(pq), .keys(keys), .control(control), .ear(ear),
+               .button(1'b0), .ps_ack(1'b0), .ps_rbuf(256'd0), .ps_ready(1'b0),
+               .ps_timeout(1'b0), .ps_lat2x(1'b0));
 
   task send(input [7:0] b);
     integer i;

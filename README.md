@@ -60,6 +60,18 @@ The FPGA can't take over the Spectrum's bus on this board. Instead, while `link.
 
 That only works because the ULA sits behind resistors on the data bus on the 48K and the 128K (and the Harlequin clone), so the FPGA's answer wins without harm. **Don't use `key`, `type`, `load` or `play` on a +2A, +2B or +3**: there the gate array drives the bus directly.
 
+## HD (in progress)
+
+The aim is better graphics for existing games without changing them: the FPGA recognises what a game draws in each 8 x 8 cell and draws replacement art from the Tang Nano's 8 MB PSRAM in its place. HD is off at power-up; either button on the Tang Nano turns it on (LED 0 lights) and off, and so does the PC:
+
+```
+python tools/link.py hd image      # a test card into the PSRAM (or: hd image picture.png, needs Pillow)
+python tools/link.py hd on         # drawn over the screen area; hd off for the normal picture
+python tools/link.py psram test    # write and read back 2048 words
+```
+
+So far (V1.1) the PSRAM works and a 256 x 192 full-colour picture from it can be shown in place of the screen; recognising a game's cells comes next. `tools/sim_psram.py` simulates the PSRAM path against a model of its two HyperRAM dies.
+
 ## Test tapes
 
 Three test programs in `spectrum/`, each a `.tap` that loads and runs with no typing (`LOAD ""`). They're assembled with [sjasmplus](https://github.com/z00m128/sjasmplus), run in that folder:
@@ -139,7 +151,8 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [x] The 128K's AY sound chip over HDMI, in stereo (V0.8)
 - [x] PC link over USB: screen grabs, typing, tapes and 48K snapshots loaded from the PC (V0.9)
 - [ ] 128K snapshots through the PC link
-- [ ] Enhanced graphics modes for existing games
+- [x] PSRAM, and a full-colour picture from it over HDMI, switched by button or PC (V1.1)
+- [ ] Enhanced graphics for existing games: recognise each cell, draw replacement art
 
 ## Licence
 

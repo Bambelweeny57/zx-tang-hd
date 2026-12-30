@@ -33,7 +33,9 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   For paging by hand in 128 BASIC, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.9 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+- V1.1 (2026-12-30): HD stage 1, the PSRAM (see "HD" below): `psram test` 0 errors, the test
+  card from the PSRAM shown in the screen area, the buttons and `hd on/off` switch it.
+V0.9 is in the desk Tang Nano's flash (2026-12-30); V1.1 has only been in SRAM. Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -168,6 +170,7 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   1.7734 MHz; on a 48K (no AY needed: the FPGA's AY follows the OUTs) all 1.3% lower.
   Checked in ZEsarUX 48k and 128k (screens) and on the 48K over HDMI (2026-12-30): every step
   as expected (434 Hz tones, left/middle/right, chord 258/325.5/386.5, buzz 213.5 Hz).
+- `zx_psram.v`, `zx_hd.v`: HD (see "HD" below).
 - `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`. It forces
   the PC link into control with two keys held and checks IN from even ports gives them.
 - `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
@@ -295,9 +298,33 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - A rev 2 could do it DivMMC-style: its own SD slot on free pins, drive /ROMCS (page in our own
   ROM) and /NMI (menu), address '245s with direction control. TouchDuino already loads tapes.
 
-## Hi-def graphics (later, approach not decided)
-- Aim: better graphics and colour for existing games without changing them, e.g. by recognising
-  what a game writes to the screen and substituting replacement art from the PSRAM or flash.
+## HD: tile replacement (started 2026-12-30)
+- Aim (user): make existing games look great without changing them. Recognise what a game writes
+  in each 8x8 cell and draw replacement art from the PSRAM instead ("HD packs").
+- Switching (user's choice): off at power-up; either Tang button (pins 3/4, LVCMOS18) toggles it,
+  and `link.py hd on/off` (link 'D'); the last one used wins. LED 0 = HD on (it was the splash).
+- Stages, each tested on the board before the next: 1 PSRAM + upload/readback + a test image
+  (done, V1.1); 2 hash each cell as it's written (8 bitmap bytes + attribute), look it up in a
+  table in the PSRAM, keep a match map the PC can read; 3 draw matched cells from the PSRAM at 2x
+  (16x16 a cell) in full colour; 4 tools: collect a game's cells over the link, auto-upscale into
+  a starting pack, edit by hand. First pack: Manic Miner. Maybe later: 1280x720 for 3x.
+- PSRAM: two x8 HyperRAM dies (W955D8MBYA: ID0 005F, CR0 8F1F = latency 6, fixed so doubled)
+  on pins the tools place by name (`O_psram_ck`, `IO_psram_dq`, ...; no IO_LOC). Their pads are
+  in banks 0 and 3, all LVCMOS18 (the UART's 17/18 are in bank 2, 3.3 V: unaffected).
+- `zx_psram.v`: no DDR primitives. On clk_bus with CK = 1/8 of it (8.4 MHz); both dies in
+  parallel as one 16-bit memory (a word per CK edge, 2 words per die address, 8 MB). Reads
+  time themselves from RWDS; write latency `wlat` = 11 CK cycles after the command (found on the
+  board: 12 put the data 2 words late; settable with `link.py psram lat N`). At most 8 pairs a
+  transfer (CS# low under 4 us).
+- `zx_hd.v`: shares the PSRAM between the picture's line fetch (16 reads of 16 words, ~46 us of
+  each 64 us Spectrum line, into a 2-line buffer) and the link (W/Q/L/D commands, see zx_link.v).
+  Test image: RGB565, line t at die address t*128. Uploading 256x192 takes 10 s.
+- `tools/sim_psram.py` (`sim/tb_psram.v`, with a HyperRAM model) checks link writes/reads, a
+  register read and every pixel of the image. BSRAM 23/26 used.
+- The shadow screen starts empty after an SRAM load while the Spectrum is on: at the (c) message
+  any key (or `link.py key ENTER`) makes the ROM clear the whole screen and fills it. The FPGA
+  can't reset the Spectrum on rev 1 (U4 is input-only); a transistor bodge to /RESET (U4 pin 11)
+  was offered and declined (2026-12-30). An idea for a rev 2.
 
 ## Tools
 - Open-source flow, chosen 2026-12-20 (not Gowin EDA): OSS CAD Suite 2026-12-20 in

@@ -20,6 +20,14 @@ Any number of commands, done in order:
     tap FILE OUT.tap    write the tape a snapshot is turned into (no link needed)
     wait SECONDS
 
+    hd on | off         HD on or off (also either button on the Tang; off at power-up)
+    hd image [FILE]     put a 256 x 192 picture in the PSRAM, shown over the screen
+                        area while HD is on: FILE (any size, needs Pillow) or a
+                        built-in test card
+    psram id            the PSRAM's ID and configuration registers, both dies
+    psram test          write and read back 2048 words, report any errors
+    psram lat N         the PSRAM write latency: CK cycles from command to data
+
 While the PC types or plays a tape it is "in control": the FPGA answers the
 Spectrum's keyboard reads (IN from even ports) itself, so the real keyboard
 is ignored until the command ends. That is safe on the 48K, the 128K and the
@@ -70,7 +78,9 @@ class Link:
         b = self.ask(b"S", 8)
         return {"model128": b[1], "page": b[2], "border": b[3], "umode": b[4],
                 "control": b[5] & 1, "ear": (b[5] >> 1) & 1, "playing": (b[5] >> 2) & 1,
-                "free": b[6] | b[7] << 8}
+                "free": b[6] | b[7] << 8, "hd": (b[5] >> 3) & 1,
+                "psram_ready": (b[5] >> 4) & 1, "psram_timeout": (b[5] >> 5) & 1,
+                "psram_lat2x": (b[5] >> 6) & 1}
 
     def read(self, addr, n):
         return self.ask(b"R" + struct.pack("<HH", addr, n), n)
@@ -90,6 +100,27 @@ class Link:
 
     def tape_clear(self, level=0):
         self.ask(b"E" + bytes([level]), 1)
+
+    def hd(self, on):
+        self.ask(b"D" + bytes([1 if on else 0]), 1)
+
+    def psram_lat(self, n):
+        self.ask(b"L" + bytes([n & 31]), 1)
+
+    def psram_write(self, addr, words):
+        """Write words (a multiple of 2, at most 16) from die address addr; or a
+        list of such (addr, words) chunks, sent back to back and acknowledged
+        together."""
+        chunks = [(addr, words)] if words is not None else addr
+        out = b"".join(b"W" + struct.pack("<I", a)[:3] + bytes([len(w) // 2 & 7])
+                       + struct.pack(f"<{len(w)}H", *w) for a, w in chunks)
+        if self.ask(out, len(chunks)) != b"W" * len(chunks):
+            raise IOError("PSRAM write not acknowledged")
+
+    def psram_read(self, addr, pairs, regs=False):
+        a = addr | (0x800000 if regs else 0)
+        b = self.ask(b"Q" + struct.pack("<I", a)[:3] + bytes([pairs & 7]), 4 * pairs)
+        return list(struct.unpack(f"<{2 * pairs}H", b))
 
     def push(self, words):
         b = self.ask(b"T" + bytes([len(words)]) + struct.pack(f"<{len(words)}H", *words), 3)
@@ -477,6 +508,83 @@ def play(link, path):
     print(f"  played in {time.monotonic() - start:.0f} s")
 
 
+# ---- HD and the PSRAM
+def rgb565(r, g, b):
+    return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+
+
+def test_card():
+    """256 x 192: colour bars, red/green/blue/grey ramps, a grid on the 8 x 8
+    cells and a white frame, as RGB565 words, line by line."""
+    bars = [(255, 255, 255), (255, 255, 0), (0, 255, 255), (0, 255, 0),
+            (255, 0, 255), (255, 0, 0), (0, 0, 255), (0, 0, 0)]
+    out = []
+    for y in range(192):
+        for x in range(256):
+            if x in (0, 255) or y in (0, 191):
+                c = (255, 255, 255)
+            elif y < 96:
+                c = bars[x // 32]
+                if (x % 8 == 0 or y % 8 == 0) and y >= 64:
+                    c = (128, 128, 128)
+            else:
+                c = [(x, 0, 0), (0, x, 0), (0, 0, x), (x, x, x)][(y - 96) // 24]
+            out.append(rgb565(*c))
+    return out
+
+
+def picture(path):
+    from PIL import Image
+    im = Image.open(path).convert("RGB").resize((256, 192), Image.LANCZOS)
+    return [rgb565(*im.getpixel((x, y))) for y in range(192) for x in range(256)]
+
+
+def hd_image(link, words):
+    """Line t at die address t * 128 (256 words); 8 pairs a command."""
+    t0 = time.time()
+    chunks = [(i // 2, words[i:i + 16]) for i in range(0, len(words), 16)]
+    for k in range(0, len(chunks), 32):
+        link.psram_write(chunks[k:k + 32], None)
+        print(f"\r{k * 16 * 100 // len(words)}%", end="", flush=True)
+    print(f"\r{len(words)} words in {time.time() - t0:.1f} s")
+
+
+def psram_id(link):
+    names = [("ID0", 0x000000), ("ID1", 0x000001), ("CR0", 0x000800), ("CR1", 0x000801)]
+    for name, a in names:
+        w = link.psram_read(a, 1, regs=True)
+        # each die gives its 16-bit register high byte first: die 0 on the
+        # low byte of each word, die 1 on the high byte
+        d0 = (w[0] & 0xFF) << 8 | (w[1] & 0xFF)
+        d1 = (w[0] >> 8) << 8 | (w[1] >> 8)
+        print(f"{name}: die 0 {d0:04X}, die 1 {d1:04X}")
+    print(link.status())
+
+
+def psram_test(link, base=0x100000, n=2048):
+    import random
+    words = [random.randrange(65536) for _ in range(n)]
+    link.psram_write([(base + i // 2, words[i:i + 16]) for i in range(0, n, 16)], None)
+    got = []
+    for i in range(0, n, 16):
+        got += link.psram_read(base + i // 2, 8)
+    bad = [i for i in range(n) if got[i] != words[i]]
+    print(f"{n} words, {len(bad)} wrong")
+    if bad:
+        for i in bad[:8]:
+            print(f"  word {i}: wrote {words[i]:04X}, read {got[i]:04X}")
+        # data written too early or too late lands shifted: look for it
+        for sh in range(-8, 9):
+            if sh and sum(got[i + sh] == words[i] for i in range(16, n - 16)) > n // 4:
+                # +2: the PSRAM took data one CK cycle before it was sent
+                print(f"  the data reads back {sh:+d} words out: try 'psram lat' {-sh // 2:+d} cycles"
+                      " from the current one (11 at power-up)")
+    st = link.status()
+    if st["psram_timeout"]:
+        print("  a read timed out (no RWDS from the PSRAM)")
+    return not bad
+
+
 def main(args):
     if args[0] == "tap":
         open(args[2], "wb").write(snapshot_file(args[1]))
@@ -507,6 +615,25 @@ def main(args):
                 play(link, path)
             elif cmd == "wait":
                 time.sleep(float(args.pop(0)))
+            elif cmd == "hd":
+                sub = args.pop(0)
+                if sub in ("on", "off"):
+                    link.hd(sub == "on")
+                elif sub == "image":
+                    path = args.pop(0) if args and os.path.exists(args[0]) else None
+                    hd_image(link, picture(path) if path else test_card())
+                else:
+                    sys.exit("hd on, hd off or hd image [FILE]")
+            elif cmd == "psram":
+                sub = args.pop(0)
+                if sub == "id":
+                    psram_id(link)
+                elif sub == "test":
+                    psram_test(link)
+                elif sub == "lat":
+                    link.psram_lat(int(args.pop(0)))
+                else:
+                    sys.exit("psram id, psram test or psram lat N")
             else:
                 sys.exit(f"unknown command {cmd!r}: see the help (python tools/link.py)")
             link.control(False)

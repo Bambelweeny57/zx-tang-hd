@@ -22,6 +22,17 @@
 //                          3.5 MHz (0 counts as 1), bit 15 set = keep the EAR
 //                          level after it (for long pauses), else it flips.
 //   'E' b               -> 'E'. Empty the tape FIFO, EAR level = bit 0.
+//   'W' a(3) n w(2)*2n  -> 'W' once written. n pairs (1-8, 0 = 8) of 16-bit
+//                          words into the PSRAM from die address a (bits
+//                          20-0; bit 23 = register space)
+//   'Q' a(3) n          -> 4n bytes: n pairs of words read from the PSRAM
+//   'L' b               -> 'L'. PSRAM write latency: CK cycles from the
+//                          command to the data (bits 4-0)
+//   'D' b               -> 'D'. HD on (bit 0 = 1) or off; the Tang's buttons
+//                          also turn it on and off
+//
+// 'S' flags also give: bit 3 HD on, bit 4 PSRAM ready, bit 5 a PSRAM read
+// timed out (sticky), bit 6 RWDS showed double latency.
 //
 // The screen and palette RAMs' read ports belong to the picture; the link
 // borrows them while the picture is in its horizontal blanking.
@@ -44,8 +55,37 @@ module zx_link (
     // to the bus side
     output reg [39:0] keys = 0,     // 1 = pressed
     output reg        control = 1'b0,
-    output reg        ear = 1'b0
+    output reg        ear = 1'b0,
+    // HD
+    input             button,        // a pulse for each press
+    output reg        hd = 1'b0,     // off at power-up
+    // the PSRAM, through zx_hd (its side in the bus clock domain)
+    output reg        ps_req = 1'b0, // toggles for each request
+    output reg        ps_wr = 1'b0,
+    output reg        ps_regs = 1'b0,
+    output reg [20:0] ps_addr = 0,
+    output reg  [2:0] ps_n = 0,
+    output reg  [4:0] ps_wlat = 5'd11,
+    output    [255:0] ps_wbuf,
+    input             ps_ack,        // = ps_req once done (bus clock domain)
+    input     [255:0] ps_rbuf,       // held once acknowledged
+    input             ps_ready,
+    input             ps_timeout,
+    input             ps_lat2x
 );
+    reg [15:0] wbuf [0:15];
+    genvar gi;
+    generate for (gi = 0; gi < 16; gi = gi + 1) begin : wb
+        assign ps_wbuf[gi*16 +: 16] = wbuf[gi];
+    end endgenerate
+    reg [1:0] s_ack = 0, s_ready = 0, s_tout = 0, s_l2x = 0;
+    always @(posedge clk) begin
+        s_ack   <= {s_ack[0], ps_ack};
+        s_ready <= {s_ready[0], ps_ready};
+        s_tout  <= {s_tout[0], ps_timeout};
+        s_l2x   <= {s_l2x[0], ps_lat2x};
+    end
+
     // ---- serial port
     localparam DIV = 234;           // 27 MHz / 115200 = 234.4 (0.16% off)
     wire [7:0] rx_data;
@@ -113,7 +153,9 @@ module zx_link (
 
     // ---- commands
     localparam C_IDLE = 4'd0, C_ARGS = 4'd1, C_TAPE = 4'd2, C_REPLY = 4'd3,
-               C_FETCH = 4'd4, C_WAIT = 4'd5, C_SEND = 4'd6;
+               C_FETCH = 4'd4, C_WAIT = 4'd5, C_SEND = 4'd6,
+               C_PSDATA = 4'd7, C_PSGO = 4'd8, C_PSWAIT = 4'd9;
+    reg  [5:0] pbyte = 0, plast = 0;
     reg  [3:0] cs = C_IDLE;
     reg  [7:0] cmd = 0;
     reg  [3:0] nargs = 0, argi = 0;
@@ -127,9 +169,9 @@ module zx_link (
 
     function [3:0] args_of(input [7:0] c);
         case (c)
-            "R": args_of = 4'd4;
+            "R", "W", "Q": args_of = 4'd4;
             "K": args_of = 4'd8;
-            "O", "E", "T": args_of = 4'd1;
+            "O", "E", "T", "L", "D": args_of = 4'd1;
             default: args_of = 4'd0;
         endcase
     endfunction
@@ -144,12 +186,12 @@ module zx_link (
                     2: fixed = {2'd0, page};
                     3: fixed = {5'd0, border};
                     4: fixed = umode;
-                    5: fixed = {5'd0, busy, ear, control};
+                    5: fixed = {1'b0, s_l2x[1], s_tout[1], s_ready[1], hd, busy, ear, control};
                     6: fixed = free[7:0];
                     default: fixed = {4'd0, free[11:8]};
                  endcase
             "T": case (i) 0: fixed = "T"; 1: fixed = free[7:0]; default: fixed = {4'd0, free[11:8]}; endcase
-            "K", "O", "E": fixed = c;
+            "K", "O", "E", "W", "L", "D": fixed = c;
             default: fixed = "?";
         endcase
     endfunction
@@ -169,6 +211,7 @@ module zx_link (
         tx_go      <= 1'b0;
         fifo_we    <= 1'b0;
         tape_clear <= 1'b0;
+        if (button) hd <= !hd;
 
         case (cs)
         C_IDLE:
@@ -186,7 +229,13 @@ module zx_link (
                 arg[argi[2:0]] <= rx_data;
                 argi <= argi + 1'b1;
                 if (argi + 1'b1 == nargs) begin
-                    if (cmd == "T") begin
+                    if (cmd == "W") begin
+                        pbyte <= 0;
+                        plast <= {(rx_data[2:0] == 0), rx_data[2:0], 2'b00} - 1'b1;
+                        cs    <= C_PSDATA;
+                    end else if (cmd == "Q")
+                        cs <= C_PSGO;
+                    else if (cmd == "T") begin
                         tape_n  <= rx_data;
                         tape_hi <= 1'b0;
                         cs      <= (rx_data == 0) ? C_REPLY : C_TAPE;
@@ -209,6 +258,26 @@ module zx_link (
                 end
             end
 
+        C_PSDATA:                   // the words to write, low byte first
+            if (rx_ok) begin
+                if (pbyte[0]) wbuf[pbyte[5:1]][15:8] <= rx_data;
+                else          wbuf[pbyte[5:1]][7:0]  <= rx_data;
+                pbyte <= pbyte + 1'b1;
+                if (pbyte == plast) cs <= C_PSGO;
+            end
+
+        C_PSGO: begin               // hand the request to the bus side
+            ps_wr   <= (cmd == "W");
+            ps_regs <= arg[2][7];
+            ps_addr <= {arg[2][4:0], arg[1], arg[0]};
+            ps_n    <= arg[3][2:0];
+            ps_req  <= !ps_req;
+            cs      <= C_PSWAIT;
+        end
+
+        C_PSWAIT:
+            if (s_ack[1] == ps_req) cs <= C_REPLY;
+
         C_REPLY: begin              // act on the command, then start the reply
             case (cmd)
                 "K": for (k = 0; k < 8; k = k + 1) keys[k*5 +: 5] <= arg[k][4:0];
@@ -219,6 +288,9 @@ module zx_link (
                     rcount    <= {arg[3], arg[2]};
                 end
                 "P": pal_addr <= 6'd0;
+                "L": ps_wlat <= arg[0][4:0];
+                "D": hd <= arg[0][0];
+                "Q": rcount <= {(arg[3][2:0] == 0), arg[3][2:0], 2'b00};
                 default: ;
             endcase
             cs <= C_FETCH;
@@ -235,7 +307,7 @@ module zx_link (
                     cs    <= C_WAIT;
                 end
             end else begin
-                rbyte <= fixed(cmd, ridx[3:0]);
+                rbyte <= (cmd == "Q") ? ps_rbuf[{ridx[5:0], 3'b000} +: 8] : fixed(cmd, ridx[3:0]);
                 cs    <= C_SEND;
             end
 

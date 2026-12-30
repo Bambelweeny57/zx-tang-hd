@@ -54,7 +54,7 @@ module tb;
         .int_n(int_n), .reset_n(reset_n),
         .x(x), .y(y), .r(r), .g(g), .b(b),
         .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
-        .uart_rx(1'b1)
+        .uart_rx(1'b1), .button(1'b0)
     );
 
     // ---- the PC link in control, with ENTER (half-row 6, bit 0) and SYMBOL
