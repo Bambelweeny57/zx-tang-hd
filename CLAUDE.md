@@ -35,7 +35,9 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   ROM 0 and bank 0 under 128 BASIC and resets it.
 - V1.1 (2026-12-30): HD stage 1, the PSRAM (see "HD" below): `psram test` 0 errors, the test
   card from the PSRAM shown in the screen area, the buttons and `hd on/off` switch it.
-V0.9 is in the desk Tang Nano's flash (2026-12-30); V1.1 has only been in SRAM. Schematic and both PCBs in `hardware/kicad`.
+- V1.2 (2026-12-30): HD = Scale2x smoothing on the screen (see "HD" below). On the 48K: text,
+  CIRCLE and Manic Miner's title (sun, hills, tree, lettering) clearly smoother, colours exact.
+V1.2 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -298,16 +300,26 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - A rev 2 could do it DivMMC-style: its own SD slot on free pins, drive /ROMCS (page in our own
   ROM) and /NMI (menu), address '245s with direction control. TouchDuino already loads tapes.
 
-## HD: tile replacement (started 2026-12-30)
-- Aim (user): make existing games look great without changing them. Recognise what a game writes
-  in each 8x8 cell and draw replacement art from the PSRAM instead ("HD packs").
+## HD (started 2026-12-30)
+- Aim (user): enhance existing games' graphics on the fly, automatically, every game: no
+  per-game work. Per-game "HD packs" (tile replacement) were planned first and dropped by the
+  user (2026-12-30) because each game needs its own pack.
+- Now: Scale2x (EPX) in `zx_video.v` (V1.2): each Spectrum pixel's 2x2 output pixels take a
+  neighbour's colour across matching edges. Pixels compare by the colour shown (FLASH included,
+  bright and normal black equal, ULAplus by palette entry); the border never matches, so the
+  screen's edges stay square. Each cell's rows above and below are fetched too (phases 2-5 of
+  the fetch). `tools/sim_video.py` checks a whole frame against a Python Scale2x (0 wrong).
 - Switching (user's choice): off at power-up; either Tang button (pins 3/4, LVCMOS18) toggles it,
-  and `link.py hd on/off` (link 'D'); the last one used wins. LED 0 = HD on (it was the splash).
-- Stages, each tested on the board before the next: 1 PSRAM + upload/readback + a test image
-  (done, V1.1); 2 hash each cell as it's written (8 bitmap bytes + attribute), look it up in a
-  table in the PSRAM, keep a match map the PC can read; 3 draw matched cells from the PSRAM at 2x
-  (16x16 a cell) in full colour; 4 tools: collect a game's cells over the link, auto-upscale into
-  a starting pack, edit by hand. First pack: Manic Miner. Maybe later: 1280x720 for 3x.
+  and `link.py hd on/off` (link 'D' bit 0); the last one used wins. LED 0 = HD on (it was the
+  splash). The PSRAM test card is link 'D' bit 1 (`hd image` / `hd noimage`).
+- Ideas the user raised, not started: colour clash correction (paper from neighbouring cells as
+  a guess; or remember each cell's background and colour only the changed pixels: needs ~14 KB).
+  Others offered: Scale3x/hq-style at 1280x720, palettes, scanlines/CRT look.
+- Parked: stage 2 of the packs, a cell matcher (`zx_match.v`: dirty cells, CRC-32 per cell =
+  ~zlib.crc32, lookup in a PSRAM table, match map over link 'M'/'Y'/'X'), in
+  `git stash` "HD stage 2: cell matcher (zx_match.v), parked 2026-12-30". Its sim matched
+  correctly; only the test bench's "finished" check failed. Packs would come from the Tang's
+  SPI flash at power-up in the end (the bitstream leaves most of its 4 MB free).
 - PSRAM: two x8 HyperRAM dies (W955D8MBYA: ID0 005F, CR0 8F1F = latency 6, fixed so doubled)
   on pins the tools place by name (`O_psram_ck`, `IO_psram_dq`, ...; no IO_LOC). Their pads are
   in banks 0 and 3, all LVCMOS18 (the UART's 17/18 are in bank 2, 3.3 V: unaffected).

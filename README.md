@@ -60,17 +60,17 @@ The FPGA can't take over the Spectrum's bus on this board. Instead, while `link.
 
 That only works because the ULA sits behind resistors on the data bus on the 48K and the 128K (and the Harlequin clone), so the FPGA's answer wins without harm. **Don't use `key`, `type`, `load` or `play` on a +2A, +2B or +3**: there the gate array drives the bus directly.
 
-## HD (in progress)
+## HD
 
-The aim is better graphics for existing games without changing them: the FPGA recognises what a game draws in each 8 x 8 cell and draws replacement art from the Tang Nano's 8 MB PSRAM in its place. HD is off at power-up; either button on the Tang Nano turns it on (LED 0 lights) and off, and so does the PC:
+HD smooths every game's graphics as it runs, with nothing to set up per game: the Spectrum's pixels are drawn at 2 x 2 with Scale2x (EPX), so staircase edges on text, sprites and loading screens become smooth diagonals and curves, in the game's own colours. HD is off at power-up; either button on the Tang Nano turns it on (LED 0 lights) and off, and so does the PC:
 
 ```
-python tools/link.py hd image      # a test card into the PSRAM (or: hd image picture.png, needs Pillow)
-python tools/link.py hd on         # drawn over the screen area; hd off for the normal picture
-python tools/link.py psram test    # write and read back 2048 words
+python tools/link.py hd on         # or hd off
+python tools/link.py hd image      # a test card from the PSRAM over the screen (hd noimage: back)
+python tools/link.py psram test    # write and read back 2048 words of the 8 MB PSRAM
 ```
 
-So far (V1.1) the PSRAM works and a 256 x 192 full-colour picture from it can be shown in place of the screen; recognising a game's cells comes next. `tools/sim_psram.py` simulates the PSRAM path against a model of its two HyperRAM dies.
+`tools/sim_video.py` checks the picture against a Scale2x written in Python, pixel for pixel; `tools/sim_psram.py` simulates the PSRAM path against a model of its two HyperRAM dies.
 
 ## Test tapes
 
@@ -152,7 +152,8 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [x] PC link over USB: screen grabs, typing, tapes and 48K snapshots loaded from the PC (V0.9)
 - [ ] 128K snapshots through the PC link
 - [x] PSRAM, and a full-colour picture from it over HDMI, switched by button or PC (V1.1)
-- [ ] Enhanced graphics for existing games: recognise each cell, draw replacement art
+- [x] HD: Scale2x smoothing for every game, switched by button or PC (V1.2)
+- [ ] More HD: colour clash correction, 1280x720 with Scale3x
 
 ## Licence
 

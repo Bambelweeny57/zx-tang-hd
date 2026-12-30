@@ -28,11 +28,13 @@
 //   'Q' a(3) n          -> 4n bytes: n pairs of words read from the PSRAM
 //   'L' b               -> 'L'. PSRAM write latency: CK cycles from the
 //                          command to the data (bits 4-0)
-//   'D' b               -> 'D'. HD on (bit 0 = 1) or off; the Tang's buttons
-//                          also turn it on and off
+//   'D' b               -> 'D'. Bit 0: HD on (Scale2x smoothing); the Tang's
+//                          buttons also turn it on and off. Bit 1: show the
+//                          PSRAM's test image over the screen
 //
 // 'S' flags also give: bit 3 HD on, bit 4 PSRAM ready, bit 5 a PSRAM read
-// timed out (sticky), bit 6 RWDS showed double latency.
+// timed out (sticky), bit 6 RWDS showed double latency, bit 7 the test image
+// on.
 //
 // The screen and palette RAMs' read ports belong to the picture; the link
 // borrows them while the picture is in its horizontal blanking.
@@ -59,6 +61,7 @@ module zx_link (
     // HD
     input             button,        // a pulse for each press
     output reg        hd = 1'b0,     // off at power-up
+    output reg        img = 1'b0,    // the PSRAM test image
     // the PSRAM, through zx_hd (its side in the bus clock domain)
     output reg        ps_req = 1'b0, // toggles for each request
     output reg        ps_wr = 1'b0,
@@ -186,7 +189,7 @@ module zx_link (
                     2: fixed = {2'd0, page};
                     3: fixed = {5'd0, border};
                     4: fixed = umode;
-                    5: fixed = {1'b0, s_l2x[1], s_tout[1], s_ready[1], hd, busy, ear, control};
+                    5: fixed = {img, s_l2x[1], s_tout[1], s_ready[1], hd, busy, ear, control};
                     6: fixed = free[7:0];
                     default: fixed = {4'd0, free[11:8]};
                  endcase
@@ -289,7 +292,7 @@ module zx_link (
                 end
                 "P": pal_addr <= 6'd0;
                 "L": ps_wlat <= arg[0][4:0];
-                "D": hd <= arg[0][0];
+                "D": begin hd <= arg[0][0]; img <= arg[0][1]; end
                 "Q": rcount <= {(arg[3][2:0] == 0), arg[3][2:0], 2'b00};
                 default: ;
             endcase
