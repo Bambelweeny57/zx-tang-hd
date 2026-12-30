@@ -53,6 +53,7 @@ Three test programs in `spectrum/`, each a `.tap` that loads and runs with no ty
 | `zxhd_test.tap` | FLASH, 128K screen paging (bank 5 and 7, including writes through 0xC000), ULAplus palette read-back and the palette on and off |
 | `zxhd_plot.tap` | fills the screen pixel by pixel with the ROM's PLOT routine, top to bottom, again and again. Every line above the one being drawn must be solid: a missing pixel is a write the FPGA got wrong |
 | `zxhd_pattern.tap` | writes every screen byte with a new value each pass, using four ways the Z80 can write (LD, LDIR, PUSH, INC) |
+| `zxhd_ay.tap` | the AY sound: a tone on each channel alone (left, middle, right), a chord, a scale, a noise drum and an envelope buzz, each step named on the screen. Works on a 48K too: the FPGA's AY follows the program's OUTs, so it plays over HDMI with no AY fitted |
 
 ![The test tape's ULAplus test on the Harlequin 128K, captured from the HDMI output: 64 palette colours in four rows, and "READ-BACK OK A5"](docs/ulaplus-hdmi.png)
 
