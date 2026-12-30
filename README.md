@@ -4,7 +4,7 @@
 
 **HDMI video and enhanced graphics for the ZX Spectrum, from a Tang Nano 9K FPGA on the expansion port.**
 
-> Work in progress: the HDMI output and boot splash work on a standalone Tang Nano 9K. The Spectrum bus interface (`fpga/zxhd`) is written and passes simulation, and the PCBs are laid out, but none of it has been built or tried on a Spectrum yet.
+> Work in progress: a rev 1 board is built and works on a ZX Spectrum 48K and a Harlequin 128K (Amstrad +2 ROM). Both show a clean HDMI picture, matching the machine's own screen pixel for pixel: the BASIC screens, the 128K menu, tape loading stripes, Manic Miner and Marauder. Not tried on real hardware yet: FLASH, 128K screen paging (bank 7) and ULAplus. The pass-through finger board hasn't been built.
 
 ## The idea
 
@@ -37,7 +37,24 @@ sh tools/build.sh splash --load   # and loads it into the FPGA's SRAM
 
 ```sh
 python tools/sim_zxhd.py 48k 128k
+sh tools/build.sh zxhd --flash    # the full design, into the Tang Nano's flash
 ```
+
+The splash shows the build's version in its bottom right corner, so you can see which one is running.
+
+The picture is 720 x 576 sent as plain DVI, which carries no aspect ratio. Set the TV to 4:3 for this input; then it matches the Spectrum's own PAL picture.
+
+## Test tapes
+
+Three test programs in `spectrum/`, each a `.tap` that loads and runs with no typing (`LOAD ""`). They're assembled with [sjasmplus](https://github.com/z00m128/sjasmplus), run in that folder:
+
+| Tape | Tests |
+|---|---|
+| `zxhd_test.tap` | FLASH, 128K screen paging (bank 5 and 7, including writes through 0xC000), ULAplus palette read-back and the palette on and off |
+| `zxhd_plot.tap` | fills the screen pixel by pixel with the ROM's PLOT routine, top to bottom, again and again. Every line above the one being drawn must be solid: a missing pixel is a write the FPGA got wrong |
+| `zxhd_pattern.tap` | writes every screen byte with a new value each pass, using four ways the Z80 can write (LD, LDIR, PUSH, INC) |
+
+The PLOT tape found the one real bug so far. A stray white pixel sometimes showed where black belonged, at the same place every time, on both machines. The shadow screen's block RAM was given its write strobe on the same clock as a new address. Sometimes one bit's RAM still saw the previous address, so the attribute byte the ROM writes next cleared a bit of the pixel byte just written. V0.3 sets the address and data a clock before the strobe; since then, thousands of PLOT screens on each machine have come out clean.
 
 ## Bus interface
 
@@ -55,7 +72,7 @@ The Tang Nano doesn't have 32 spare 3.3 V pins next to its HDMI, so the address 
 | A8-A15 | U2, /OE from the FPGA | SB0-SB7 |
 | D0-D7 | U3, /OE and DIR from the FPGA | SB0-SB7 |
 
-When the Z80 strobes a memory or I/O write, the FPGA (at 67.5 MHz) reads the three groups in turn, about 220 ns in all, well inside the Z80's write strobe (at least 286 ns). For an `IN` from `0xFF3B` (ULAplus can read the palette back) it turns U3 round towards the Spectrum, and drives it only while /IORQ and /RD are low, so it never fights the ULA or the Z80. The pin assignments are in [`fpga/zxhd/zxhd.cst`](fpga/zxhd/zxhd.cst).
+When the Z80 strobes a memory or I/O write, the FPGA (at 67.5 MHz) reads the three groups in turn, about 220 ns in all. It reads the data first, about 90 ns after /WR falls, because the Z80 only holds it while /WR is low (one T-state, about 282 ns on a 128K). Then it reads the address, which stays put for the whole cycle. For an `IN` from `0xFF3B` (ULAplus can read the palette back) it turns U3 round towards the Spectrum, and drives it only while /IORQ and /RD are low, so it never fights the ULA or the Z80. The pin assignments are in [`fpga/zxhd/zxhd.cst`](fpga/zxhd/zxhd.cst).
 
 ## Hardware
 
@@ -79,6 +96,8 @@ The boards are made by scripts, so the netlist, the FPGA pins and the layout sta
 
 `gen_schematic.py` and `check_netlist.py` run in any Python; the others need KiCad's own (`C:/Program Files/KiCad/10.0/bin/python.exe`). Both boards pass KiCad's DRC.
 
+Rev 1 of the main board is built and working, so far without the finger board. Fit the Tang Nano with round-pin female headers that match its pins. The first socket strips tried (8.5 mm tall) held it too loosely: it often failed to start, and could pop out under the HDMI cable's weight.
+
 ## Planned
 
 - [x] HDMI output at 720 x 576, 50 Hz, with a boot splash
@@ -88,8 +107,13 @@ The boards are made by scripts, so the netlist, the FPGA pins and the layout sta
 - [x] Spectrum picture over HDMI, 256 x 192 doubled to 512 x 384, with the border; simulated
 - [x] ULAplus registers and palette, with read-back; simulated
 - [x] PCBs (KiCad): main board and pass-through finger board
-- [ ] Build the boards and try it on a 48K and a 128K
+- [x] Build the main board and try it on a 48K and a 128K (Harlequin)
+- [x] Test tapes, and the stray-pixel fix they found (V0.3)
+- [ ] FLASH, screen paging and ULAplus on real hardware (`zxhd_test.tap`)
+- [ ] +2A/+2B/+3 (needs a tighter 0x7FFD decode)
+- [ ] Build the finger board
 - [ ] Case
+- [ ] HDMI with an AVI InfoFrame (4:3 flag) and the Spectrum's sound
 - [ ] Enhanced graphics modes for existing games
 
 ## Licence
