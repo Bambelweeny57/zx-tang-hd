@@ -13,15 +13,18 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   stripes, title, the demo's levels, frame by frame clean).
 - 128K on the user's Harlequin 128K (Amstrad +2 ROM): the menu matches its own display pixel for
   pixel, LED 2 (128K) lights, Marauder's loading screen is right.
-- The TV must be set to 4:3 for this input (plain DVI sends no aspect ratio); then it matches the
-  machine's own PAL picture. Later: real HDMI with an AVI InfoFrame (4:3), and sound over HDMI.
+- V0.5 (2026-12-30): real HDMI with data islands. The TV's Auto aspect now picks 4:3 from the
+  AVI InfoFrame (with V0.4's plain DVI it had to be set to 4:3 by hand); its zoom modes crop,
+  Full/16:9/4:3/Auto show everything. The beeper plays over HDMI: BEEP 1,0 on the Harlequin
+  measured 265.0 Hz through the capture card (middle C 1.3% sharp, as the 48 ROM's timing on a
+  3.5469 MHz 128K gives), key clicks too, peak about 14000. Next: an AY-3-8912 for 128K music.
 - `spectrum/zxhd_test.tap` passes on both (2026-12-30, V0.3): FLASH, ULAplus read-back ("OK A5":
   the FPGA driving the data bus for IN 0xFF3B works) and the 64-colour palette, and on the
   Harlequin the bank 5/7 paging incl. writes through 0xC000.
   For paging by hand in 128 BASIC, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.4 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+V0.5 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -101,9 +104,20 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - The Spectrum is 50 Hz, so a 50 Hz HDMI mode avoids judder. The splash uses 720x576p50
   (CEA-861 mode 17: 864 x 625 total, H 12/64/68, V 5/5/39, both syncs negative), whose 27 MHz
   pixel clock matches the crystal. 1280x720p50 (74.25 MHz pixels) is still an option for later.
-- Plain DVI (no data islands). rPLL 27 -> 135 MHz (IDIV 0, FBDIV 4, ODIV 4: VCO 540 MHz),
-  CLKDIV /5 back to the 27 MHz pixel clock so the two are in phase, OSER10 per channel.
-  Channel 0 blue + {vsync, hsync}, 1 green, 2 red.
+- rPLL 27 -> 135 MHz (IDIV 0, FBDIV 4, ODIV 4: VCO 540 MHz), CLKDIV /5 back to the 27 MHz
+  pixel clock so the two are in phase, OSER10 per channel. Channel 0 blue + {vsync, hsync},
+  1 green, 2 red. The splash design uses `hdmi_out` (plain DVI); zxhd uses `hdmi_tx` (HDMI).
+- `hdmi_tx`: two one-packet data islands in every line's blanking (packet A audio samples,
+  packet B: AVI InfoFrame on line 0, Audio InfoFrame on line 1, clock regeneration every 16
+  lines, else null), then the video preamble and guard band before active lines. AVI: RGB full
+  range, ITU 601, 4:3, VIC 17. Audio 48 kHz from the pixel clock (a tick every 562.5 clocks):
+  N = 6144, CTS = 27000 fixed. One packet per island, so the channel 0 bit 3 "first character"
+  rule can't be read two ways. ECC as hdl-util/hdmi (checked: valid BCH codewords).
+  `tools/sim_hdmi.py` simulates it and decodes every packet; run it after any change there.
+- `zxhd/zx_audio.v`: beeper (bit 4 of OUT to the ULA) as the fraction of each sample period it
+  was high, high-passed (~30 Hz), *24: 0..13500. Same on left and right.
+- The capture card's audio is "Digital Audio Interface (USB3 Digital Audio)" (ffmpeg dshow
+  `-f dshow -i audio=...`). Record only that, never the laptop's microphone array.
 
 ## Code layout
 - `fpga/blinky/`: toolchain check, walks a light along the LEDs.
@@ -111,7 +125,8 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   Spectrum CLK on pin 25 predates the bus pin-out).
 - `tools/make_font.py`: writes `font.v` from ASCII-art glyphs (our own bold 8x8 font, only the
   characters the splash uses; add any new character there first).
-- `fpga/common/`: shared by the designs (hdmi_out, tmds_encoder, splash, font, zx_detect).
+- `fpga/common/`: shared by the designs (hdmi_out, hdmi_tx, tmds_encoder, splash, font,
+  zx_detect; `sim/` has hdmi_tx's test bench).
   `hdmi_clocks` also gives the 67.5 MHz bus clock. The splash shows `VERSION` (4 characters,
   in `splash.v`) bottom right: bump it for every build that goes on a board, so the user can
   see which one is running (V0.1 in flash on 2026-12-21, V0.4 on 2026-12-30).
@@ -218,6 +233,13 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - Still open, for the +2B test: whether its edge connector carries what we need; its frame
   timing should match the 128K's (228 x 311); the +2A special all-RAM paging modes (0x1FFD bit
   0) aren't handled: banks 5/7 could then sit at other addresses.
+
+## Rev 2 ideas: SD card, tape and snapshot loading (2026-12-30, not designed)
+- The user asked about loading tapes and snapshots from an SD card. Not on rev 1: the Tang's
+  microSD slot shares FPGA pins 36-39 with SB0-SB3, the address and control '245s are fixed as
+  inputs, and the ULA drives IN 0xFE (tape on bit 6), EAR isn't on the edge connector.
+- A rev 2 could do it DivMMC-style: its own SD slot on free pins, drive /ROMCS (page in our own
+  ROM) and /NMI (menu), address '245s with direction control. TouchDuino already loads tapes.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising

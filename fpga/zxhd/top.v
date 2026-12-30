@@ -1,9 +1,10 @@
 // zx-tang-hd: Tang Nano 9K on the ZX Spectrum's expansion port.
 //
-// 720 x 576 at 50 Hz over HDMI. With no Spectrum (no CPU clock on zx_clk)
-// it shows the boot splash; with one, the Spectrum's picture rebuilt from
-// its bus: screen (48K and 128K, both screens), border with mid-frame
-// changes, FLASH, and the ULAplus 64-colour palette.
+// 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame (4:3) and the beeper
+// as 48 kHz sound. With no Spectrum (no CPU clock on zx_clk) it shows the
+// boot splash; with one, the Spectrum's picture rebuilt from its bus: screen
+// (48K and 128K, both screens), border with mid-frame changes, FLASH, and
+// the ULAplus 64-colour palette.
 //
 // LEDs (active low): 0 = splash, 1 = Spectrum detected, 2 = 128K,
 // 3 = ULAplus palette on, 4 = answering an IN from 0xFF3B,
@@ -51,22 +52,26 @@ module top (
 
     // Both pictures are 3 clocks behind the counters: delay the syncs to match.
     reg [2:0] de_d = 0, hs_d = 3'b111, vs_d = 3'b111;
+    reg [9:0] hx_d [0:2], vy_d [0:2];     // the position, for the HDMI data islands
     always @(posedge clk_pix) begin
         de_d <= {de_d[1:0], de_0};
         hs_d <= {hs_d[1:0], hs_0};
         vs_d <= {vs_d[1:0], vs_0};
+        hx_d[0] <= hx; hx_d[1] <= hx_d[0]; hx_d[2] <= hx_d[1];
+        vy_d[0] <= vy; vy_d[1] <= vy_d[0]; vy_d[2] <= vy_d[1];
     end
 
     // ---- the Spectrum picture
     wire [7:0] zx_r, zx_g, zx_b;
-    wire       model128, ulaplus, driving;
+    wire       model128, ulaplus, driving, beeper;
     zx_core core (
         .clk_bus(clk_bus), .clk_pix(clk_pix),
         .sb(sb), .oe_al_n(oe_al_n), .oe_ah_n(oe_ah_n), .oe_d_n(oe_d_n), .dir_d(dir_d),
         .iorq_n(zx_iorq_n), .rd_n(zx_rd_n), .wr_n(zx_wr_n), .mreq_n(zx_mreq_n),
         .m1_n(zx_m1_n), .int_n(zx_int_n), .reset_n(zx_reset_n),
         .x(hx), .y(vy), .r(zx_r), .g(zx_g), .b(zx_b),
-        .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving)
+        .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
+        .beeper(beeper)
     );
 
     // ---- the splash (1 clock behind: delay 2 more)
@@ -85,9 +90,17 @@ module top (
     wire [7:0] g = spectrum ? zx_g : sp_d2[15:8];
     wire [7:0] b = spectrum ? zx_b : sp_d2[7:0];
 
-    hdmi_out hdmi (
+    // ---- sound
+    wire [15:0] aud;
+    wire        aud_tick;
+    zx_audio audio (.clk(clk_pix), .beeper(beeper), .enable(spectrum),
+                    .sample(aud), .tick(aud_tick));
+
+    hdmi_tx hdmi (
         .clk_pix(clk_pix), .clk_ser(clk_ser), .reset(!locked),
         .r(r), .g(g), .b(b), .de(de_d[2]), .hsync(hs_d[2]), .vsync(vs_d[2]),
+        .hx(hx_d[2]), .vy(vy_d[2]),
+        .aud_l(aud), .aud_r(aud), .aud_tick(aud_tick),
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
         .tmds_d_p(tmds_d_p), .tmds_d_n(tmds_d_n)
     );

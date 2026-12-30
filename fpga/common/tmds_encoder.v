@@ -1,13 +1,39 @@
 // TMDS 8b/10b encoder for one DVI/HDMI channel (DVI 1.0 spec, section 3.3).
 // During active video it encodes 8 bits of colour with DC balance; during
 // blanking it sends one of four control words (hsync and vsync on channel 0).
+// For HDMI (hdmi_tx) blanking can also carry TERC4 data-island characters
+// and fixed guard band words (HDMI 1.4 section 5.4.3).
 module tmds_encoder (
     input            clk,
     input      [7:0] d,     // pixel data
     input      [1:0] c,     // control bits, sent while de is low
     input            de,    // display enable (active video)
+    input      [1:0] mode,  // while de is low: 1 control, 2 TERC4 (t), 3 guard word (gw)
+    input      [3:0] t,
+    input      [9:0] gw,
     output reg [9:0] q = 10'b1101010100
 );
+    reg [9:0] terc4;
+    always @(*)
+        case (t)
+            4'h0: terc4 = 10'b1010011100;
+            4'h1: terc4 = 10'b1001100011;
+            4'h2: terc4 = 10'b1011100100;
+            4'h3: terc4 = 10'b1011100010;
+            4'h4: terc4 = 10'b0101110001;
+            4'h5: terc4 = 10'b0100011110;
+            4'h6: terc4 = 10'b0110001110;
+            4'h7: terc4 = 10'b0100111100;
+            4'h8: terc4 = 10'b1011001100;
+            4'h9: terc4 = 10'b0100111001;
+            4'hA: terc4 = 10'b0110011100;
+            4'hB: terc4 = 10'b1011000110;
+            4'hC: terc4 = 10'b1010001110;
+            4'hD: terc4 = 10'b1001110001;
+            4'hE: terc4 = 10'b0101100011;
+            default: terc4 = 10'b1011000011;
+        endcase
+
     // Stage 1: transition-minimised 9-bit word
     wire [3:0] n1d = d[0] + d[1] + d[2] + d[3] + d[4] + d[5] + d[6] + d[7];
     wire use_xnor = (n1d > 4'd4) || (n1d == 4'd4 && d[0] == 1'b0);
@@ -28,7 +54,13 @@ module tmds_encoder (
     reg  signed [4:0] cnt = 0;                                 // disparity / 2
 
     always @(posedge clk) begin
-        if (!de) begin
+        if (!de && mode == 2'd2) begin
+            cnt <= 0;
+            q   <= terc4;
+        end else if (!de && mode == 2'd3) begin
+            cnt <= 0;
+            q   <= gw;
+        end else if (!de) begin
             cnt <= 0;
             case (c)
                 2'b00: q <= 10'b1101010100;

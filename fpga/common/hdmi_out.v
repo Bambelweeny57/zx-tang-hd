@@ -62,9 +62,12 @@ module hdmi_out (
     wire [9:0] sym [0:2];
 
     // Channel 0 is blue and carries the sync signals; 1 is green, 2 red.
-    tmds_encoder enc_b (.clk(clk_pix), .d(b), .c({vsync, hsync}), .de(de), .q(sym[0]));
-    tmds_encoder enc_g (.clk(clk_pix), .d(g), .c(2'b00),          .de(de), .q(sym[1]));
-    tmds_encoder enc_r (.clk(clk_pix), .d(r), .c(2'b00),          .de(de), .q(sym[2]));
+    tmds_encoder enc_b (.clk(clk_pix), .d(b), .c({vsync, hsync}), .de(de), .q(sym[0]),
+                        .mode(2'd1), .t(4'h0), .gw(10'h0));
+    tmds_encoder enc_g (.clk(clk_pix), .d(g), .c(2'b00),          .de(de), .q(sym[1]),
+                        .mode(2'd1), .t(4'h0), .gw(10'h0));
+    tmds_encoder enc_r (.clk(clk_pix), .d(r), .c(2'b00),          .de(de), .q(sym[2]),
+                        .mode(2'd1), .t(4'h0), .gw(10'h0));
 
     genvar i;
     generate
