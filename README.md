@@ -42,7 +42,7 @@ sh tools/build.sh zxhd --flash    # the full design, into the Tang Nano's flash
 
 The splash shows the build's version in its bottom right corner, so you can see which one is running.
 
-The picture is 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame that tells the TV it's 4:3, so a TV on Auto aspect shows it the shape of the Spectrum's own PAL picture. The Spectrum's sound comes over HDMI too: the beeper for now, the 128K's AY chip next. `tools/sim_hdmi.py` simulates the HDMI transmitter and decodes every packet it sends.
+The picture is 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame that tells the TV it's 4:3, so a TV on Auto aspect shows it the shape of the Spectrum's own PAL picture. The Spectrum's sound comes over HDMI too: the beeper, and the 128K's AY chip in ABC stereo (channel A left, C right, B in the middle). The FPGA has its own AY, which follows every write to the real one, with a gentle low-pass so its noise sits behind the tones as it does through a real 128K. `tools/sim_ay.py` checks it in simulation. `tools/sim_hdmi.py` simulates the HDMI transmitter and decodes every packet it sends.
 
 ## Test tapes
 
@@ -119,7 +119,7 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [ ] Build the finger board
 - [ ] Case
 - [x] HDMI with an AVI InfoFrame (4:3 flag) and the beeper's sound (V0.5)
-- [ ] The 128K's AY sound chip over HDMI
+- [x] The 128K's AY sound chip over HDMI, in stereo (V0.8)
 - [ ] Enhanced graphics modes for existing games
 
 ## Licence

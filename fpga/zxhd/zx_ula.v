@@ -19,6 +19,11 @@
 //  - ULAplus: register port 0xBF3B, data port 0xFF3B; 64-entry palette and the
 //    mode register (bit 0 = palette on). Reading 0xFF3B returns the selected
 //    register's value. /RESET turns the palette off.
+//  - AY-3-8912: register select OUT 0xFFFD (A15 = 1, A14 = 1, A1 = 0), data
+//    OUT 0xBFFD (A15 = 1, A14 = 0, A1 = 0), as the 128K decodes them; also on
+//    a 48K, for AY interfaces at the same ports. Each data write goes to
+//    zx_ay (pixel clock) as register + data + a toggle. Only registers 0-15
+//    are the chip's: with a higher one selected, data writes are ignored.
 //  - FLASH: swaps every 16 frames (counted from /INT).
 module zx_ula (
     input             clk,          // 67.5 MHz
@@ -48,7 +53,11 @@ module zx_ula (
     output reg  [5:0] page = 6'd0,
     output            ulaplus_on,
     output            flash,
-    output reg        beeper = 1'b0     // bit 4 of the last OUT to the ULA (the speaker)
+    output reg        beeper = 1'b0,    // bit 4 of the last OUT to the ULA (the speaker)
+    output reg        ay_wr = 1'b0,     // toggles once per AY data write
+    output reg  [3:0] ay_reg = 0,
+    output reg  [7:0] ay_data = 0,
+    output            ay_reset
 );
     // ---- /INT and /RESET into our clock domain
     reg [2:0] s_int = 3'b111;
@@ -59,6 +68,8 @@ module zx_ula (
     end
     wire int_start = !s_int[1] && s_int[2];
     wire in_reset  = !s_reset[1];
+    assign ay_reset = in_reset;
+    reg [7:0] ay_sel = 8'h00;   // the selected AY register
 
     // ---- frame length (48K or 128K) and FLASH
     // 48K: 19.968 ms = 1347840 clocks; 128K: 19.992 ms = 1349428. Split at 1348634.
@@ -138,6 +149,7 @@ module zx_ula (
             page  <= 6'd0;
             ureg  <= 8'h00;
             umode <= 8'h00;
+            ay_sel <= 8'h00;
         end else begin
             if (ev_memw && in_screen && (at_4000 || (at_c000 && (c000_is5 || c000_is7)))) begin
                 vram_go   <= 1'b1;
@@ -152,6 +164,15 @@ module zx_ula (
                 end
                 if (model128 && !ev_addr[15] && ev_addr[14] && !ev_addr[1] && !page[5])
                     page <= ev_data[5:0];
+                if (ev_addr[15] && !ev_addr[1]) begin
+                    if (ev_addr[14])
+                        ay_sel <= ev_data;
+                    else if (ay_sel[7:4] == 4'd0) begin
+                        ay_reg  <= ay_sel[3:0];
+                        ay_data <= ev_data;
+                        ay_wr   <= !ay_wr;
+                    end
+                end
                 if (ev_addr == 16'hBF3B)
                     ureg <= ev_data;
                 if (ev_addr == 16'hFF3B) begin
