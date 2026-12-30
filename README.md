@@ -4,7 +4,7 @@
 
 **HDMI video and enhanced graphics for the ZX Spectrum, from a Tang Nano 9K FPGA on the expansion port.**
 
-> Work in progress: a rev 1 board is built and works on a ZX Spectrum 48K and a Harlequin 128K (Amstrad +2 ROM). Both show a clean HDMI picture, matching the machine's own screen pixel for pixel: the BASIC screens, the 128K menu, tape loading stripes, Manic Miner and Marauder. Not tried on real hardware yet: FLASH, 128K screen paging (bank 7) and ULAplus. The pass-through finger board hasn't been built.
+> Work in progress: a rev 1 board is built and works on a ZX Spectrum 48K and a Harlequin 128K (Amstrad +2 ROM). Both show a clean HDMI picture, matching the machine's own screen pixel for pixel: the BASIC screens, the 128K menu, tape loading stripes, Manic Miner and Marauder. The test tape's FLASH, 128K screen paging (banks 5 and 7) and ULAplus tests (palette read-back and 64 colours) pass on both machines. The pass-through finger board hasn't been built.
 
 ## The idea
 
@@ -53,6 +53,10 @@ Three test programs in `spectrum/`, each a `.tap` that loads and runs with no ty
 | `zxhd_test.tap` | FLASH, 128K screen paging (bank 5 and 7, including writes through 0xC000), ULAplus palette read-back and the palette on and off |
 | `zxhd_plot.tap` | fills the screen pixel by pixel with the ROM's PLOT routine, top to bottom, again and again. Every line above the one being drawn must be solid: a missing pixel is a write the FPGA got wrong |
 | `zxhd_pattern.tap` | writes every screen byte with a new value each pass, using four ways the Z80 can write (LD, LDIR, PUSH, INC) |
+
+![The test tape's ULAplus test on the Harlequin 128K, captured from the HDMI output: 64 palette colours in four rows, and "READ-BACK OK A5"](docs/ulaplus-hdmi.png)
+
+The ULAplus test on the Harlequin 128K, captured from the HDMI output. The palette is on, so the grid shows 64 colours (the Spectrum's own screen still shows its normal 8). "READ-BACK OK A5" means the Spectrum read palette entry 5 back from the FPGA.
 
 The PLOT tape found the one real bug so far. A stray white pixel sometimes showed where black belonged, at the same place every time, on both machines. The shadow screen's block RAM was given its write strobe on the same clock as a new address. Sometimes one bit's RAM still saw the previous address, so the attribute byte the ROM writes next cleared a bit of the pixel byte just written. V0.3 sets the address and data a clock before the strobe; since then, thousands of PLOT screens on each machine have come out clean.
 
@@ -109,7 +113,7 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [x] PCBs (KiCad): main board and pass-through finger board
 - [x] Build the main board and try it on a 48K and a 128K (Harlequin)
 - [x] Test tapes, and the stray-pixel fix they found (V0.3)
-- [ ] FLASH, screen paging and ULAplus on real hardware (`zxhd_test.tap`)
+- [x] FLASH, screen paging and ULAplus on real hardware (`zxhd_test.tap`)
 - [ ] +2A/+2B/+3 (needs a tighter 0x7FFD decode)
 - [ ] Build the finger board
 - [ ] Case
