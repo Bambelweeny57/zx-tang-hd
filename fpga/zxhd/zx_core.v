@@ -26,7 +26,19 @@ module zx_core (
     output       ay_reset,
     // the PC link's serial port
     input        uart_rx,
-    output       uart_tx
+    output       uart_tx,
+    // HD (pixel clock domain): drawn over the picture while hd_show
+    input        button,          // a pulse per press of a Tang button
+    output       hd_px,           // HD is on
+    output       hd_show,
+    output [7:0] hd_r, hd_g, hd_b,
+    // the PSRAM
+    output [1:0] O_psram_ck,
+    output [1:0] O_psram_ck_n,
+    output [1:0] O_psram_cs_n,
+    output [1:0] O_psram_reset_n,
+    inout  [1:0] IO_psram_rwds,
+    inout [15:0] IO_psram_dq
 );
     // ---- bus side
     reg [1:0]  s_control = 0, s_ear = 0;     // from the PC link (see below)
@@ -125,12 +137,32 @@ module zx_core (
     // horizontal blanking; keys, control and EAR go to the bus side.
     wire        borrow, control, ear;
     wire [39:0] keys;
+    wire         ps_req, ps_wr, ps_regs, ps_ack, ps_ready, ps_timeout, ps_lat2x;
+    wire  [20:0] ps_addr;
+    wire   [2:0] ps_n;
+    wire   [4:0] ps_wlat;
+    wire [255:0] ps_wbuf, ps_rbuf;
     zx_link link (
         .clk(clk_pix), .rx(uart_rx), .tx(uart_tx), .x(x),
         .model128(s_model[1]), .page(s_page1), .border(s_bord1), .umode(s_umode1),
         .borrow(borrow), .vram_addr(link_vram_addr), .vram_q(vram_q),
         .pal_addr(link_pal_addr), .pal_q(pal_q),
-        .keys(keys), .control(control), .ear(ear)
+        .keys(keys), .control(control), .ear(ear),
+        .button(button), .hd(hd_px),
+        .ps_req(ps_req), .ps_wr(ps_wr), .ps_regs(ps_regs), .ps_addr(ps_addr), .ps_n(ps_n),
+        .ps_wlat(ps_wlat), .ps_wbuf(ps_wbuf), .ps_ack(ps_ack), .ps_rbuf(ps_rbuf),
+        .ps_ready(ps_ready), .ps_timeout(ps_timeout), .ps_lat2x(ps_lat2x)
+    );
+
+    // ---- HD: the PSRAM and what is drawn from it
+    zx_hd hd (
+        .clk_bus(clk_bus), .clk_pix(clk_pix), .x(x), .y(y), .hd_on(hd_px),
+        .show(hd_show), .r(hd_r), .g(hd_g), .b(hd_b),
+        .lk_req(ps_req), .lk_wr(ps_wr), .lk_regs(ps_regs), .lk_addr(ps_addr), .lk_n(ps_n),
+        .lk_wlat(ps_wlat), .lk_wbuf(ps_wbuf), .lk_ack(ps_ack), .lk_rbuf(ps_rbuf),
+        .ps_ready(ps_ready), .ps_timeout(ps_timeout), .ps_lat2x(ps_lat2x),
+        .O_psram_ck(O_psram_ck), .O_psram_ck_n(O_psram_ck_n), .O_psram_cs_n(O_psram_cs_n),
+        .O_psram_reset_n(O_psram_reset_n), .IO_psram_rwds(IO_psram_rwds), .IO_psram_dq(IO_psram_dq)
     );
     assign vram_raddr = borrow ? link_vram_addr : video_vram_addr;
     assign pal_raddr  = borrow ? link_pal_addr  : video_pal_addr;

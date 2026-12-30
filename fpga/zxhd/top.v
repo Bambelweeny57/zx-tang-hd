@@ -6,7 +6,7 @@
 // (48K and 128K, both screens), border with mid-frame changes, FLASH, and
 // the ULAplus 64-colour palette.
 //
-// LEDs (active low): 0 = splash, 1 = Spectrum detected, 2 = 128K,
+// LEDs (active low): 0 = HD on, 1 = Spectrum detected, 2 = 128K,
 // 3 = ULAplus palette on, 4 = answering an IN from 0xFF3B,
 // 5 = heartbeat (about once a second while the PLL is locked).
 module top (
@@ -28,6 +28,14 @@ module top (
     output [5:0] led,
     input        uart_rx,      // the PC link, through the Tang's USB chip
     output       uart_tx,
+    input  [1:0] btn_n,        // the Tang's two buttons (either turns HD on and off)
+    // the in-package PSRAM (these names place the pins themselves)
+    output [1:0] O_psram_ck,
+    output [1:0] O_psram_ck_n,
+    output [1:0] O_psram_cs_n,
+    output [1:0] O_psram_reset_n,
+    inout  [1:0] IO_psram_rwds,
+    inout [15:0] IO_psram_dq,
     output       tmds_clk_p, tmds_clk_n,
     output [2:0] tmds_d_p, tmds_d_n
 );
@@ -76,8 +84,31 @@ module top (
         .x(hx), .y(vy), .r(zx_r), .g(zx_g), .b(zx_b),
         .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
         .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
-        .ay_reset(ay_reset), .uart_rx(uart_rx), .uart_tx(uart_tx)
+        .ay_reset(ay_reset), .uart_rx(uart_rx), .uart_tx(uart_tx),
+        .button(press), .hd_px(hd_on), .hd_show(hd_show), .hd_r(hd_r), .hd_g(hd_g), .hd_b(hd_b),
+        .O_psram_ck(O_psram_ck), .O_psram_ck_n(O_psram_ck_n), .O_psram_cs_n(O_psram_cs_n),
+        .O_psram_reset_n(O_psram_reset_n), .IO_psram_rwds(IO_psram_rwds), .IO_psram_dq(IO_psram_dq)
     );
+
+    // ---- the buttons: a press is a button held low for 20 ms (debounced)
+    wire       hd_on, hd_show;
+    wire [7:0] hd_r, hd_g, hd_b;
+    reg  [1:0] s_btn0 = 2'b11, s_btn1 = 2'b11;
+    reg [19:0] deb = 0;
+    reg        held = 1'b0, press = 1'b0;
+    always @(posedge clk_pix) begin
+        s_btn0 <= btn_n;
+        s_btn1 <= s_btn0;
+        press  <= 1'b0;
+        if ((s_btn1 != 2'b11) == held)
+            deb <= 0;
+        else if (deb == 20'd540000) begin   // 20 ms at 27 MHz
+            held <= !held;
+            deb  <= 0;
+            if (!held) press <= 1'b1;
+        end else
+            deb <= deb + 1'b1;
+    end
 
     // ---- the splash (1 clock behind: delay 2 more)
     wire [7:0] sp_r, sp_g, sp_b;
@@ -91,9 +122,9 @@ module top (
     wire spectrum;
     zx_detect detect (.clk(clk_pix), .zx_clk(zx_clk), .present(spectrum));
 
-    wire [7:0] r = spectrum ? zx_r : sp_d2[23:16];
-    wire [7:0] g = spectrum ? zx_g : sp_d2[15:8];
-    wire [7:0] b = spectrum ? zx_b : sp_d2[7:0];
+    wire [7:0] r = hd_show ? hd_r : spectrum ? zx_r : sp_d2[23:16];
+    wire [7:0] g = hd_show ? hd_g : spectrum ? zx_g : sp_d2[15:8];
+    wire [7:0] b = hd_show ? hd_b : spectrum ? zx_b : sp_d2[7:0];
 
     // ---- sound
     wire [15:0] aud_l, aud_r;
@@ -125,5 +156,5 @@ module top (
     end
 
     assign led = ~{locked && beat[24], drv_led != 0, ulaplus && spectrum,
-                   model128 && spectrum, spectrum, !spectrum};
+                   model128 && spectrum, spectrum, hd_on};
 endmodule
