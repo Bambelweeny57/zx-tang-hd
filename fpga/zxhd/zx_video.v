@@ -18,6 +18,18 @@
 //
 // Colours: the Spectrum's 15 (normal D7, bright FF) or, with ULAplus on, the
 // 64-entry palette. Three clocks from x, y in to colour out.
+//
+// Smoothing (smooth = 1, HD on): Scale2x (EPX) on the screen. Each Spectrum
+// pixel E becomes 2 x 2 output pixels, each either E or one of its
+// neighbours across the edge it touches, by the comparisons of
+// scale2x.it: with B above, D left, F right, H below,
+//   top left     = D if D == B, B != F, D != H, else E
+//   top right    = F if B == F, B != D, F != H
+//   bottom left  = D if D == H, D != B, H != F
+//   bottom right = F if H == F, D != H, B != F
+// Pixels compare by the colour shown (FLASH included). Neighbours outside
+// the screen (the border) never compare equal, so the edges stay square.
+// For that the rows above and below each cell are fetched as well.
 module zx_video (
     input             clk,          // 27 MHz
     input       [9:0] x,
@@ -28,6 +40,7 @@ module zx_video (
     input             ulaplus_on,
     input             flash,
     input             bord_writing, // which border record the Spectrum is filling
+    input             smooth,       // Scale2x on the screen
     // shadow screen RAM read port
     output     [13:0] vram_addr,
     input       [7:0] vram_q,       // one clock after the address
@@ -44,7 +57,9 @@ module zx_video (
     localparam PAPER_X0 = 104, PAPER_Y0 = 96;
 
     // ---- paper: fetch each cell's bytes in the 16 clocks before it
-    // Fetch window for cell c is x = 88 + 16c .. 103 + 16c.
+    // Fetch window for cell c is x = 88 + 16c .. 103 + 16c: bitmap and
+    // attribute of this row at phases 0, 1, the row above at 2, 3 and the row
+    // below at 4, 5 (each arrives a clock later).
     wire [9:0] fx    = x - (PAPER_X0 - 16);
     wire [4:0] fcell = fx[8:4];
     wire [3:0] fpha  = fx[3:0];
@@ -56,24 +71,72 @@ module zx_video (
 
     // Spectrum screen layout: bitmap 010 y7 y6 y2 y1 y0 y5 y4 y3 x4..x0,
     // attributes 0x1800 + (y / 8) * 32 + x
-    wire [12:0] bitmap_off = {py[7:6], py[2:0], py[5:3], fcell};
-    wire [12:0] attr_off   = {3'b110, py[7:3], fcell};
-    assign vram_addr = {screen7, (fpha == 4'd1) ? attr_off : bitmap_off};
+    wire [7:0]  fy = (fpha[2:1] == 2'd1) ? py - 1'b1 : (fpha[2:1] == 2'd2) ? py + 1'b1 : py;
+    wire [12:0] bitmap_off = {fy[7:6], fy[2:0], fy[5:3], fcell};
+    wire [12:0] attr_off   = {3'b110, fy[7:3], fcell};
+    assign vram_addr = {screen7, fpha[0] ? attr_off : bitmap_off};
 
-    reg [7:0] next_bitmap = 0, next_attr = 0;
-    reg [7:0] cur_bitmap = 0,  cur_attr = 0;
+    reg [7:0] next_bitmap = 0, next_attr = 0, next_bu = 0, next_au = 0, next_bd = 0, next_ad = 0;
+    reg [7:0] cur_bitmap = 0,  cur_attr = 0,  cur_bu = 0,  cur_au = 0,  cur_bd = 0,  cur_ad = 0;
+    reg [7:0] prev_bitmap = 0, prev_attr = 0;
     always @(posedge clk) begin
-        if (fetching && fpha == 4'd1) next_bitmap <= vram_q;    // bitmap asked for at phase 0
-        if (fetching && fpha == 4'd2) next_attr   <= vram_q;    // attribute at phase 1
-        if (fetching && fpha == 4'd15) begin                    // the cell starts next clock
-            cur_bitmap <= next_bitmap;
-            cur_attr   <= next_attr;
+        if (fetching) case (fpha)
+            4'd1: next_bitmap <= vram_q;      // asked for at phase 0
+            4'd2: next_attr   <= vram_q;
+            4'd3: next_bu     <= vram_q;      // the row above
+            4'd4: next_au     <= vram_q;
+            4'd5: next_bd     <= vram_q;      // the row below
+            4'd6: next_ad     <= vram_q;
+            default: ;
+        endcase
+        if (fetching && fpha == 4'd15) begin  // the cell starts next clock
+            prev_bitmap <= cur_bitmap;  prev_attr <= cur_attr;
+            cur_bitmap  <= next_bitmap; cur_attr  <= next_attr;
+            cur_bu      <= next_bu;     cur_au    <= next_au;
+            cur_bd      <= next_bd;     cur_ad    <= next_ad;
         end
     end
 
     wire [9:0] px_out = x - PAPER_X0;
     wire       in_paper = paper_line && x >= PAPER_X0 && x < PAPER_X0 + 512;
-    wire       ink_pixel = cur_bitmap[3'd7 - px_out[3:1]];
+    // ---- Scale2x: the colour each neighbour shows, as a key that compares
+    // equal only for the same colour; bit 7 = outside the screen
+    wire [2:0] j  = px_out[3:1];                 // pixel in the cell
+    wire [7:0] sx = px_out[8:1];                 // Spectrum x 0..255
+    function [7:0] key(input [7:0] bm, input [7:0] at, input [2:0] bit_n);
+        reg ink;
+        reg [2:0] grb;
+        begin
+            if (ulaplus_on) begin
+                ink = bm[3'd7 - bit_n];
+                key = {2'b00, at[7:6], ink, ink ? at[2:0] : at[5:3]};
+            end else begin
+                ink = bm[3'd7 - bit_n] ^ (at[7] && flash);
+                grb = ink ? at[2:0] : at[5:3];
+                key = {4'b0100, at[6] && grb != 0, grb};
+            end
+        end
+    endfunction
+    wire [7:0] kE = key(cur_bitmap, cur_attr, j);
+    wire [7:0] kB = (py == 8'd0)   ? 8'h80 : key(cur_bu, cur_au, j);
+    wire [7:0] kH = (py == 8'd191) ? 8'h81 : key(cur_bd, cur_ad, j);
+    wire [7:0] kD = (sx == 8'd0)   ? 8'h82 : (j == 3'd0) ? key(prev_bitmap, prev_attr, 3'd7)
+                                                         : key(cur_bitmap, cur_attr, j - 1'b1);
+    wire [7:0] kF = (sx == 8'd255) ? 8'h83 : (j == 3'd7) ? key(next_bitmap, next_attr, 3'd0)
+                                                         : key(cur_bitmap, cur_attr, j + 1'b1);
+    wire eDB = kD == kB, eBF = kB == kF, eDH = kD == kH, eHF = kH == kF;
+    wire right = px_out[0], lower = yy[0];
+    wire pick_d = smooth && !right && (lower ? (eDH && !eDB && !eHF) : (eDB && !eBF && !eDH));
+    wire pick_f = smooth &&  right && (lower ? (eHF && !eDH && !eBF) : (eBF && !eDB && !eHF));
+
+    // the pixel whose colour is shown: its ink bit and attribute
+    wire       ink_e = cur_bitmap[3'd7 - j];
+    wire       ink_d = (j == 3'd0) ? prev_bitmap[0] : cur_bitmap[3'd7 - (j - 1'b1)];
+    wire       ink_f = (j == 3'd7) ? next_bitmap[7] : cur_bitmap[3'd7 - (j + 1'b1)];
+    wire [7:0] attr_d = (j == 3'd0) ? prev_attr : cur_attr;
+    wire [7:0] attr_f = (j == 3'd7) ? next_attr : cur_attr;
+    wire       ink_pixel = pick_d ? ink_d : pick_f ? ink_f : ink_e;
+    wire [7:0] pix_attr  = pick_d ? attr_d : pick_f ? attr_f : cur_attr;
 
     // ---- border: output pixel -> Spectrum T-state -> 4 T-state slot
     // T = BASE - 26 - 48 * L + (y / 2) * L + x / 4, L = T-states per line.
@@ -95,7 +158,7 @@ module zx_video (
     always @(posedge clk) begin
         s1_paper <= in_paper;
         s1_ink   <= ink_pixel;
-        s1_attr  <= cur_attr;
+        s1_attr  <= pix_attr;
     end
 
     wire       a_flash  = s1_attr[7];

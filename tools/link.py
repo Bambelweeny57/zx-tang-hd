@@ -20,10 +20,12 @@ Any number of commands, done in order:
     tap FILE OUT.tap    write the tape a snapshot is turned into (no link needed)
     wait SECONDS
 
-    hd on | off         HD on or off (also either button on the Tang; off at power-up)
-    hd image [FILE]     put a 256 x 192 picture in the PSRAM, shown over the screen
-                        area while HD is on: FILE (any size, needs Pillow) or a
-                        built-in test card
+    hd on | off         HD (Scale2x smoothing) on or off; either button on the
+                        Tang does the same. Off at power-up
+    hd image [FILE]     put a 256 x 192 picture in the PSRAM and show it over the
+                        screen area: FILE (any size, needs Pillow) or a built-in
+                        test card
+    hd noimage          back to the Spectrum's screen
     psram id            the PSRAM's ID and configuration registers, both dies
     psram test          write and read back 2048 words, report any errors
     psram lat N         the PSRAM write latency: CK cycles from command to data
@@ -80,7 +82,7 @@ class Link:
                 "control": b[5] & 1, "ear": (b[5] >> 1) & 1, "playing": (b[5] >> 2) & 1,
                 "free": b[6] | b[7] << 8, "hd": (b[5] >> 3) & 1,
                 "psram_ready": (b[5] >> 4) & 1, "psram_timeout": (b[5] >> 5) & 1,
-                "psram_lat2x": (b[5] >> 6) & 1}
+                "psram_lat2x": (b[5] >> 6) & 1, "image": (b[5] >> 7) & 1}
 
     def read(self, addr, n):
         return self.ask(b"R" + struct.pack("<HH", addr, n), n)
@@ -101,8 +103,11 @@ class Link:
     def tape_clear(self, level=0):
         self.ask(b"E" + bytes([level]), 1)
 
-    def hd(self, on):
-        self.ask(b"D" + bytes([1 if on else 0]), 1)
+    def hd(self, smooth=None, image=None):
+        st = self.status()
+        smooth = st["hd"] if smooth is None else smooth
+        image = st["image"] if image is None else image
+        self.ask(b"D" + bytes([(1 if smooth else 0) | (2 if image else 0)]), 1)
 
     def psram_lat(self, n):
         self.ask(b"L" + bytes([n & 31]), 1)
@@ -618,12 +623,15 @@ def main(args):
             elif cmd == "hd":
                 sub = args.pop(0)
                 if sub in ("on", "off"):
-                    link.hd(sub == "on")
+                    link.hd(smooth=sub == "on")
                 elif sub == "image":
                     path = args.pop(0) if args and os.path.exists(args[0]) else None
                     hd_image(link, picture(path) if path else test_card())
+                    link.hd(image=True)
+                elif sub == "noimage":
+                    link.hd(image=False)
                 else:
-                    sys.exit("hd on, hd off or hd image [FILE]")
+                    sys.exit("hd on, hd off, hd image [FILE] or hd noimage")
             elif cmd == "psram":
                 sub = args.pop(0)
                 if sub == "id":

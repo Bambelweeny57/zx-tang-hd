@@ -126,7 +126,7 @@ module zx_core (
     zx_video video (
         .clk(clk_pix), .x(x), .y(y),
         .model128(s_model[1]), .screen7(s_screen7[1]), .ulaplus_on(s_plus[1]), .flash(s_flash[1]),
-        .bord_writing(s_buf[1]),
+        .bord_writing(s_buf[1]), .smooth(hd_px),
         .vram_addr(video_vram_addr), .vram_q(vram_q),
         .bord_addr(bord_raddr), .bord_q(bord_q),
         .pal_addr(video_pal_addr), .pal_q(pal_q),
@@ -137,6 +137,7 @@ module zx_core (
     // horizontal blanking; keys, control and EAR go to the bus side.
     wire        borrow, control, ear;
     wire [39:0] keys;
+    wire         hd_img;
     wire         ps_req, ps_wr, ps_regs, ps_ack, ps_ready, ps_timeout, ps_lat2x;
     wire  [20:0] ps_addr;
     wire   [2:0] ps_n;
@@ -148,7 +149,7 @@ module zx_core (
         .borrow(borrow), .vram_addr(link_vram_addr), .vram_q(vram_q),
         .pal_addr(link_pal_addr), .pal_q(pal_q),
         .keys(keys), .control(control), .ear(ear),
-        .button(button), .hd(hd_px),
+        .button(button), .hd(hd_px), .img(hd_img),
         .ps_req(ps_req), .ps_wr(ps_wr), .ps_regs(ps_regs), .ps_addr(ps_addr), .ps_n(ps_n),
         .ps_wlat(ps_wlat), .ps_wbuf(ps_wbuf), .ps_ack(ps_ack), .ps_rbuf(ps_rbuf),
         .ps_ready(ps_ready), .ps_timeout(ps_timeout), .ps_lat2x(ps_lat2x)
@@ -156,7 +157,7 @@ module zx_core (
 
     // ---- HD: the PSRAM and what is drawn from it
     zx_hd hd (
-        .clk_bus(clk_bus), .clk_pix(clk_pix), .x(x), .y(y), .hd_on(hd_px),
+        .clk_bus(clk_bus), .clk_pix(clk_pix), .x(x), .y(y), .hd_on(hd_img),
         .show(hd_show), .r(hd_r), .g(hd_g), .b(hd_b),
         .lk_req(ps_req), .lk_wr(ps_wr), .lk_regs(ps_regs), .lk_addr(ps_addr), .lk_n(ps_n),
         .lk_wlat(ps_wlat), .lk_wbuf(ps_wbuf), .lk_ack(ps_ack), .lk_rbuf(ps_rbuf),
