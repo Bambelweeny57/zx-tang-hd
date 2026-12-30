@@ -11,7 +11,9 @@
 //    tears where the picture overtakes the Spectrum.
 //  - 48K or 128K: told apart by the frame length (69888 T at 3.5 MHz =
 //    19.968 ms, or 70908 T at 3.5469 MHz = 19.992 ms).
-//  - 128K paging: port 0x7FFD (A15 = 0, A1 = 0), bits 0-2 the bank at 0xC000,
+//  - 128K paging: port 0x7FFD (A15 = 0, A14 = 1, A1 = 0, as the +2A/+3 decode
+//    it; the 128K itself ignores A14, but software always writes 0x7FFD, and
+//    the +2A's other paging port 0x1FFD has A14 = 0), bits 0-2 the bank at 0xC000,
 //    bit 3 the screen (bank 7 if set), bit 5 locks paging until reset.
 //    Ignored on a 48K, so 48K software can't confuse it.
 //  - ULAplus: register port 0xBF3B, data port 0xFF3B; 64-entry palette and the
@@ -145,7 +147,7 @@ module zx_ula (
             if (ev_iow) begin
                 if (!ev_addr[0])
                     border <= ev_data[2:0];
-                if (model128 && !ev_addr[15] && !ev_addr[1] && !page[5])
+                if (model128 && !ev_addr[15] && ev_addr[14] && !ev_addr[1] && !page[5])
                     page <= ev_data[5:0];
                 if (ev_addr == 16'hBF3B)
                     ureg <= ev_data;

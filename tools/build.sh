@@ -44,9 +44,22 @@ echo "== nextpnr: place and route"
 # A design's clocks.py, if it has one, gives nextpnr the real clock frequencies
 clocks=""
 [ -f clocks.py ] && clocks="--pre-pack clocks.py"
-nextpnr-himbaechel -q -l "$out/$design-pnr.log" \
-    --json "$out/$design.json" --write "$out/$design-pnr.json" \
-    --device GW1NR-LV9QN88PC6/I5 --vopt family=GW1N-9C --vopt cst="$design.cst" $clocks
+# Some placements leave the 135 MHz serial clock off the dedicated route into
+# the CLKDIV that makes the pixel clock, which can skew the two (warning
+# "Failed to route net 'clk_ser' ... using dedicated routing"). Try the next
+# seed until it routes properly.
+seed=1
+while :; do
+    nextpnr-himbaechel -q -l "$out/$design-pnr.log" \
+        --json "$out/$design.json" --write "$out/$design-pnr.json" \
+        --device GW1NR-LV9QN88PC6/I5 --vopt family=GW1N-9C --vopt cst="$design.cst" \
+        --seed $seed $clocks
+    grep -q "Failed to route net 'clk_ser'" "$out/$design-pnr.log" || break
+    echo "   seed $seed: clk_ser not on dedicated routing, trying another"
+    seed=$((seed + 1))
+    [ $seed -le 10 ] || { echo "no seed in 1-10 routed clk_ser properly"; exit 1; }
+done
+echo "   seed $seed"
 grep -E "Max frequency for clock|Info: +(LUT4|DFF|OSER10|rPLL)" "$out/$design-pnr.log" | sed 's/^Info: */   /' || true
 
 echo "== gowin_pack: bitstream"

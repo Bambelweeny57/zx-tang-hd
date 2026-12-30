@@ -114,7 +114,8 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [x] Build the main board and try it on a 48K and a 128K (Harlequin)
 - [x] Test tapes, and the stray-pixel fix they found (V0.3)
 - [x] FLASH, screen paging and ULAplus on real hardware (`zxhd_test.tap`)
-- [ ] +2A/+2B/+3 (needs a tighter 0x7FFD decode)
+- [x] +2A/+2B/+3: 0x7FFD decoded as those machines do, so their 0x1FFD port doesn't page (V0.4; simulated)
+- [ ] Try it on a +2A/+2B
 - [ ] Build the finger board
 - [ ] Case
 - [ ] HDMI with an AVI InfoFrame (4:3 flag) and the Spectrum's sound
