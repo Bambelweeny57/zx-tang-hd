@@ -159,6 +159,12 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   LDIR, PUSH and INC (HL) in turn, a new value each pass. Both run on 48K and 128K.
   To check: record the capture card for 2 minutes (ffmpeg dshow, `-c:v ffv1`) and sample each
   Spectrum pixel at x = (104 + 2sx + 1) * 1280/720, y = (96 + 2sy + 1) * 720/576 + 1.
+- `spectrum/zxhd_ay.asm` -> `zxhd_ay.tap`: AY test, looping 8 named steps (border colour each):
+  440 Hz on A, B, C alone, a C-E-G chord, a scale on A, a noise drum on B (envelope shape 0),
+  an envelope buzz on C (triangle, period 16: 216.5 Hz), silence; ~23 s a loop. Pitches for
+  1.7734 MHz; on a 48K (no AY needed: the FPGA's AY follows the OUTs) all 1.3% lower.
+  Checked in ZEsarUX 48k and 128k (screens) and on the 48K over HDMI (2026-12-30): every step
+  as expected (434 Hz tones, left/middle/right, chord 258/325.5/386.5, buzz 213.5 Hz).
 - `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`.
 - `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
   `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash. A design's
