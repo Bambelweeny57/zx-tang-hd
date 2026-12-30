@@ -21,7 +21,7 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   For paging by hand in 128 BASIC, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.3 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+V0.4 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -114,7 +114,7 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - `fpga/common/`: shared by the designs (hdmi_out, tmds_encoder, splash, font, zx_detect).
   `hdmi_clocks` also gives the 67.5 MHz bus clock. The splash shows `VERSION` (4 characters,
   in `splash.v`) bottom right: bump it for every build that goes on a board, so the user can
-  see which one is running (V0.1 in flash on 2026-12-21, V0.3 on 2026-12-30).
+  see which one is running (V0.1 in flash on 2026-12-21, V0.4 on 2026-12-30).
 - `fpga/zxhd/`: the full design. `top.v` (timing, splash/Spectrum switch, LEDs), `zx_core.v`
   (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
   detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
@@ -135,6 +135,9 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash. A design's
   `clocks.py` (nextpnr `--pre-pack`) gives each clock net its real frequency: nextpnr doesn't
   carry the crystal's through the rPLL, and without it times everything against 12 MHz.
+  Some placements route clk_ser into the CLKDIV off its dedicated path (warning "Failed to
+  route net 'clk_ser'"), which can skew the pixel clock: build.sh then retries with the next
+  seed (1-10). The same warning for `detect.zx_clk` is always there and harmless.
 - `tools/render_splash.py [out.png]`: simulates `splash.v` in iverilog and writes one frame to
   `docs/splash.png` (standard library only). Use it to check picture changes before loading.
 - `tools/make_banner.py`: draws `docs/banner.png` (1280 x 440, README banner) from
@@ -205,11 +208,16 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   Harlequin, +2, +2B), Spectrum back to solder side, component side to the top of the Tang with
   USB-C and HDMI plugged in, room beside the board each side, the insert lengths.
 
-## +2A/+2B/+3 (not tried)
+## +2A/+2B/+3 (decode done in V0.4, not tried on one)
 - The user has a grey +2 (same as the 128K) and a black +2B (+2A design) in the loft, if they
-  still work. `zx_ula.v` decodes 0x7FFD as A15 = 0, A1 = 0, which also catches the +2A's 0x1FFD
-  writes (the ROM writes it at boot): also require A14 = 1 (as the +2A decodes). The +2B is the
-  test for it; +2A special (all-RAM) paging modes are not handled.
+  still work, but not to hand (2026-12-30).
+- V0.4: `zx_ula.v` decodes 0x7FFD as A15 = 0, A14 = 1, A1 = 0, as the +2A does, so the +2A's
+  0x1FFD writes (the ROM writes it at boot) no longer page. Checked in simulation
+  (`tools/sim_zxhd.py 128k` OUTs to 0x1FFD: `build/sim/128k-frame1.png` must show "SCREEN FIVE";
+  the error count doesn't catch it) and on the Harlequin (menu exact, test tape paging right).
+- Still open, for the +2B test: whether its edge connector carries what we need; its frame
+  timing should match the 128K's (228 x 311); the +2A special all-RAM paging modes (0x1FFD bit
+  0) aren't handled: banks 5/7 could then sit at other addresses.
 
 ## Hi-def graphics (later, approach not decided)
 - Aim: better graphics and colour for existing games without changing them, e.g. by recognising

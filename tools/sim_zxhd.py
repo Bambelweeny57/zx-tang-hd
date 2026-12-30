@@ -9,6 +9,7 @@ and writes the captured HDMI frames as PNGs in build/sim/.
       reads back through IN 0xFF3B, and a frame drawn with it.
 128k: model detection, both screens (bank 5 at 0x4000, bank 7 paged in at
       0xC000), port 0x7FFD screen switching, writes to other banks ignored,
+      an OUT to the +2A's 0x1FFD ignored,
       and the paging lock.
 
 Each run takes a few minutes (about 60 ms of Spectrum time at picosecond
@@ -161,6 +162,7 @@ def test_128k():
     ops.add(OUT_, 0x7FFD, 0x0F)          # show bank 7
     capture(ops, 0, 228)
     ops.add(OUT_, 0x7FFD, 0x00)          # bank 0 at 0xC000, show bank 5
+    ops.add(OUT_, 0x1FFD, 0x0F)          # +2A's other paging port: must not page
     for i in range(64):
         ops.add(MEMW, 0xC000 + i, 0xFF)  # bank 0: must not appear anywhere
         ops.add(MEMW, 0xD800 + i, 0x00)

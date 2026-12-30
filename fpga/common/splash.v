@@ -22,7 +22,7 @@ module splash (
     localparam [8*20-1:0] STATUS   = "WAITING FOR SPECTRUM";
     // Bump this with every build that goes on a board, so the screen shows
     // which one is running. Always 4 characters.
-    localparam [8*4-1:0]  VERSION  = "V0.3";
+    localparam [8*4-1:0]  VERSION  = "V0.4";
 
     // Text blocks: all start at x = 40. Scales are powers of two, so the
     // character, column and row are just bit fields of the offset.
