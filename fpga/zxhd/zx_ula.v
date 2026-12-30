@@ -47,7 +47,8 @@ module zx_ula (
     output reg        model128 = 1'b0,
     output reg  [5:0] page = 6'd0,
     output            ulaplus_on,
-    output            flash
+    output            flash,
+    output reg        beeper = 1'b0     // bit 4 of the last OUT to the ULA (the speaker)
 );
     // ---- /INT and /RESET into our clock domain
     reg [2:0] s_int = 3'b111;
@@ -145,8 +146,10 @@ module zx_ula (
             end
 
             if (ev_iow) begin
-                if (!ev_addr[0])
+                if (!ev_addr[0]) begin
                     border <= ev_data[2:0];
+                    beeper <= ev_data[4];
+                end
                 if (model128 && !ev_addr[15] && ev_addr[14] && !ev_addr[1] && !page[5])
                     page <= ev_data[5:0];
                 if (ev_addr == 16'hBF3B)

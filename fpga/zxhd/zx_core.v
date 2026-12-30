@@ -17,7 +17,8 @@ module zx_core (
     // status, in the pixel clock domain
     output       model128_px,
     output       ulaplus_px,
-    output       driving
+    output       driving,
+    output       beeper          // bus clock domain
 );
     // ---- bus side
     wire        ev_memw, ev_iow;
@@ -48,7 +49,8 @@ module zx_core (
         .vram_we(vram_we), .vram_addr(vram_waddr), .vram_data(vram_wdata),
         .bord_addr(bord_waddr), .bord_data(bord_wdata), .bord_buf(bord_buf),
         .pal_we(pal_we), .pal_addr(pal_waddr), .pal_data(pal_wdata),
-        .model128(model128), .page(page), .ulaplus_on(ulaplus_on), .flash(flash)
+        .model128(model128), .page(page), .ulaplus_on(ulaplus_on), .flash(flash),
+        .beeper(beeper)
     );
 
     // ---- settings into the pixel clock domain (they change rarely)
