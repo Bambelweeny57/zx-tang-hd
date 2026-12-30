@@ -26,6 +26,8 @@ module top (
     input        zx_reset_n,
     input        zx_clk,
     output [5:0] led,
+    input        uart_rx,      // the PC link, through the Tang's USB chip
+    output       uart_tx,
     output       tmds_clk_p, tmds_clk_n,
     output [2:0] tmds_d_p, tmds_d_n
 );
@@ -74,7 +76,7 @@ module top (
         .x(hx), .y(vy), .r(zx_r), .g(zx_g), .b(zx_b),
         .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
         .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
-        .ay_reset(ay_reset)
+        .ay_reset(ay_reset), .uart_rx(uart_rx), .uart_tx(uart_tx)
     );
 
     // ---- the splash (1 clock behind: delay 2 more)

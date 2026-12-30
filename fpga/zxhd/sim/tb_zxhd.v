@@ -53,8 +53,16 @@ module tb;
         .iorq_n(iorq_n), .rd_n(rd_n), .wr_n(wr_n), .mreq_n(mreq_n), .m1_n(m1_n),
         .int_n(int_n), .reset_n(reset_n),
         .x(x), .y(y), .r(r), .g(g), .b(b),
-        .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving)
+        .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
+        .uart_rx(1'b1)
     );
+
+    // ---- the PC link in control, with ENTER (half-row 6, bit 0) and SYMBOL
+    // SHIFT (half-row 7, bit 1) held: IN from even ports must give those keys
+    initial begin
+        force dut.link.control = 1'b1;
+        force dut.link.keys = 40'h1040000000;
+    end
 
     // ---- contention checks
     integer errors = 0;
