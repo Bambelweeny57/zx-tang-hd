@@ -19,7 +19,19 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   For paging, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kicad`.
+V0.3 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+
+Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
+128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
+machine's own screen. The cause was inside the FPGA: `zx_ula.v` set the shadow RAM's write
+enable, address and data on the same clock, and one bit's block RAM sometimes still saw the
+previous address, so the attribute byte the ROM writes next (0x47) cleared a bit of the bitmap
+byte just written. Which bit failed moved with every build (routing), identically on the 48K
+and the Harlequin. Fix: address and data a clock before the write enable. Found with the PLOT
+tape (`spectrum/zxhd_plot.tap`; 0 errors in 1561 screens on V0.3). Wrong turns worth not
+repeating: blaming the Spectrum's bus (late data, weak levels); a diagnostic that armed on
+border colour 1 was set off by the tape loader's stripes. V0.2 also reads the data byte first
+(see Bus interface); keep that.
 
 ## Target hardware
 - The user's ZX Spectrum 48K and 128K, PAL 50 Hz.
@@ -46,8 +58,11 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
   (A8-A15) and U3 (D0-D7) share SB0-SB7 (J5 pins 1-8): /OE each from the FPGA (10k pull-ups),
   U3's DIR too (10k pull-down; high = towards the Spectrum).
 - `zx_bus.v` runs at 67.5 MHz: on a write strobe it reads the groups in turn (4 clocks each,
-  about 220 ns in all; the Z80's /WR is low at least 286 ns). For IN from `0xFF3B` it turns U3
-  round, driving only while the raw /IORQ and /RD pins are low.
+  about 220 ns in all; /WR is low for only 1 T-state, 282-286 ns): data first (read about
+  90 ns after /WR falls), then A0-A7, A8-A15, which the Z80 holds for the whole cycle. For IN
+  only the address. For IN from `0xFF3B` it turns U3 round, driving only while the raw /IORQ
+  and /RD pins are low. Taking the data at the very moment /WR falls (U3 left on while idle)
+  was tried: memory writes were fine but OUT data wasn't valid yet (black border), so don't.
 - The pins are in `fpga/zxhd/zxhd.cst`; `hardware/kicad/check_netlist.py` checks the board's
   Tang Nano header against it. Change both together.
 - On the 48K the edge connector carries the CPU side of the data bus. The ULA's own screen fetches
@@ -97,7 +112,7 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
 - `fpga/common/`: shared by the designs (hdmi_out, tmds_encoder, splash, font, zx_detect).
   `hdmi_clocks` also gives the 67.5 MHz bus clock. The splash shows `VERSION` (4 characters,
   in `splash.v`) bottom right: bump it for every build that goes on a board, so the user can
-  see which one is running (V0.1 in flash on 2026-12-21).
+  see which one is running (V0.1 in flash on 2026-12-21, V0.3 on 2026-12-30).
 - `fpga/zxhd/`: the full design. `top.v` (timing, splash/Spectrum switch, LEDs), `zx_core.v`
   (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
   detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
@@ -106,9 +121,18 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
   needs no typing. Loops: FLASH (border blue), 128K paging bank 5/7 incl. writes via 0xC000
   (border green, 128K only), ULAplus read-back and palette on/off (border magenta). Checked in
   ZEsarUX (48k and 128k with `--enableulaplus`, screens via ZRCP `save-screen`) 2026-12-29.
+- `spectrum/zxhd_plot.asm` -> `zxhd_plot.tap`: fills the bitmap with the 48 ROM's PLOT-SUB,
+  pixel by pixel from the top (border blue), holds 2 s (border green), repeats (7 s a screen).
+  Every line above the one being drawn must be all white: a black pixel there is a lost bit.
+  `spectrum/zxhd_pattern.asm` -> `zxhd_pattern.tap`: writes every bitmap byte with LD (HL),
+  LDIR, PUSH and INC (HL) in turn, a new value each pass. Both run on 48K and 128K.
+  To check: record the capture card for 2 minutes (ffmpeg dshow, `-c:v ffv1`) and sample each
+  Spectrum pixel at x = (104 + 2sx + 1) * 1280/720, y = (96 + 2sy + 1) * 720/576 + 1.
 - `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`.
 - `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
-  `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash.
+  `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash. A design's
+  `clocks.py` (nextpnr `--pre-pack`) gives each clock net its real frequency: nextpnr doesn't
+  carry the crystal's through the rPLL, and without it times everything against 12 MHz.
 - `tools/render_splash.py [out.png]`: simulates `splash.v` in iverilog and writes one frame to
   `docs/splash.png` (standard library only). Use it to check picture changes before loading.
 - `tools/make_banner.py`: draws `docs/banner.png` (1280 x 440, README banner) from
@@ -158,6 +182,10 @@ V0.1 is in the desk Tang Nano's flash. Schematic and both PCBs in `hardware/kica
 - The capture card ("USB3 Video") passes the picture to the TV; grab frames with ffmpeg dshow
   (imageio-ffmpeg in the scratch folder, 1280x720). Only the card, never the laptop's camera or
   microphone. A powered HDMI input back-feeds an unpowered Tang Nano (faint LEDs).
+- The Tang's header 5V is the same net as its USB VBUS. If the Spectrum powered it first, its
+  USB chip doesn't enumerate when USB is plugged in: Spectrum off, unplug HDMI too (the capture
+  card back-feeds) so it discharges, then plug USB in (it shows as COM7). On USB power the Tang
+  keeps an SRAM build while the Spectrum is switched off, reset or swapped for another.
 
 ## Case (planned 2026-12-29, not started)
 - The user sets the edge socket's legs about 3 mm proud of the board, so the board's solder side

@@ -41,9 +41,12 @@ yosys -q -l "$out/$design-yosys.log" \
     -p "read_verilog -I. -I$common $sources; synth_gowin -top top -json $out/$design.json"
 
 echo "== nextpnr: place and route"
+# A design's clocks.py, if it has one, gives nextpnr the real clock frequencies
+clocks=""
+[ -f clocks.py ] && clocks="--pre-pack clocks.py"
 nextpnr-himbaechel -q -l "$out/$design-pnr.log" \
     --json "$out/$design.json" --write "$out/$design-pnr.json" \
-    --device GW1NR-LV9QN88PC6/I5 --vopt family=GW1N-9C --vopt cst="$design.cst"
+    --device GW1NR-LV9QN88PC6/I5 --vopt family=GW1N-9C --vopt cst="$design.cst" $clocks
 grep -E "Max frequency for clock|Info: +(LUT4|DFF|OSER10|rPLL)" "$out/$design-pnr.log" | sed 's/^Info: */   /' || true
 
 echo "== gowin_pack: bitstream"

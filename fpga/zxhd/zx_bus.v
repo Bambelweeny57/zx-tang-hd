@@ -7,10 +7,12 @@
 // When a write or a read strobe starts, the sequencer switches the three
 // '245s on in turn and reads each byte: 4 clocks per '245 at 67.5 MHz
 // (on, settle, sample, off), so the next '245 is never switched on until the
-// previous one is off. With the 3-clock synchroniser that is about 220 ns from
-// the strobe to the last byte. A Z80 memory write holds /WR low for at least
-// 1 T-state (286 ns at 3.5 MHz) and the address and data for longer, so all
-// three bytes are caught while they are steady.
+// previous one is off. For a write the data comes first: the Z80 only holds
+// it while /WR is low, and /WR is low for just 1 T-state (282 ns on a 128K).
+// Read last, about 220 ns after /WR fell, it was too late on the Harlequin
+// 128K: bits from ROM code's writes came out 0 (2026-12-30). Now the data is
+// read about 90 ns after /WR falls, then the address, which the Z80 holds
+// for the whole cycle. For a read (IN) only the address is needed.
 //
 // For an IN from port 0xFF3B (ULAplus data) the FPGA answers: it turns the
 // data '245 around (DIR high = FPGA to Spectrum) and drives the value. The
@@ -68,13 +70,14 @@ module zx_bus (
     reg [2:0] state = IDLE;
     reg [1:0] kind  = KIND_MEMW;
     reg [1:0] group = 2'd0;      // 0 = A0-A7, 1 = A8-A15, 2 = D0-D7
+                                 // writes: 2, 0, 1; reads: 0, 1
     reg [1:0] phase = 2'd0;
     reg [7:0] lo = 0, hi = 0, data = 0;
     reg [7:0] drive_value = 0;
     reg       drive_out = 1'b0;  // FPGA outputs on (before the raw gate)
 
-    // Which group comes last: reads need only the address
-    wire last_group = (kind == KIND_IOR) ? (group == 2'd1) : (group == 2'd2);
+    // A8-A15 always comes last
+    wire last_group = (group == 2'd1);
 
     always @(posedge clk) begin
         ev_memw <= 1'b0;
@@ -82,14 +85,13 @@ module zx_bus (
 
         case (state)
         IDLE: begin
-            group <= 2'd0;
             phase <= 2'd0;
             if (memw && !memw_d) begin
-                kind <= KIND_MEMW; state <= CAPTURE;
+                kind <= KIND_MEMW; group <= 2'd2; state <= CAPTURE;
             end else if (iow && !iow_d) begin
-                kind <= KIND_IOW;  state <= CAPTURE;
+                kind <= KIND_IOW;  group <= 2'd2; state <= CAPTURE;
             end else if (ior && !ior_d) begin
-                kind <= KIND_IOR;  state <= CAPTURE;
+                kind <= KIND_IOR;  group <= 2'd0; state <= CAPTURE;
             end
         end
 
@@ -114,7 +116,7 @@ module zx_bus (
                 if (last_group)
                     state <= DONE;
                 else
-                    group <= group + 1'b1;
+                    group <= (group == 2'd2) ? 2'd0 : group + 1'b1;
             end
             endcase
         end

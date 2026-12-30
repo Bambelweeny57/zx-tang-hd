@@ -118,9 +118,18 @@ module zx_ula (
     wire        c000_is5  = page[2:0] == 3'd5;
     wire        c000_is7  = page[2:0] == 3'd7;
 
+    // Writes to the block RAMs: address and data are set a clock before the
+    // write enable, and held until the next write. With all three changing on
+    // the same clock, one bit's block RAM sometimes still saw the previous
+    // address: the attribute byte written next (0x47) cleared a bit of the
+    // bitmap byte just written, on the 48K and the 128K alike (2026-12-30).
+    reg vram_go = 1'b0, pal_go = 1'b0;
+
     always @(posedge clk) begin
-        vram_we <= 1'b0;
-        pal_we  <= 1'b0;
+        vram_we <= vram_go;
+        pal_we  <= pal_go;
+        vram_go <= 1'b0;
+        pal_go  <= 1'b0;
 
         if (in_reset) begin
             page  <= 6'd0;
@@ -128,7 +137,7 @@ module zx_ula (
             umode <= 8'h00;
         end else begin
             if (ev_memw && in_screen && (at_4000 || (at_c000 && (c000_is5 || c000_is7)))) begin
-                vram_we   <= 1'b1;
+                vram_go   <= 1'b1;
                 vram_addr <= {at_c000 && c000_is7, offset};
                 vram_data <= ev_data;
             end
@@ -142,7 +151,7 @@ module zx_ula (
                     ureg <= ev_data;
                 if (ev_addr == 16'hFF3B) begin
                     if (ureg[7:6] == 2'b00) begin
-                        pal_we   <= 1'b1;
+                        pal_go   <= 1'b1;
                         pal_addr <= ureg[5:0];
                         pal_data <= ev_data;
                     end else if (ureg[7:6] == 2'b01)
