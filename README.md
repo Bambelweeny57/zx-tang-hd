@@ -44,6 +44,22 @@ The splash shows the build's version in its bottom right corner, so you can see 
 
 The picture is 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame that tells the TV it's 4:3, so a TV on Auto aspect shows it the shape of the Spectrum's own PAL picture. The Spectrum's sound comes over HDMI too: the beeper, and the 128K's AY chip in ABC stereo (channel A left, C right, B in the middle). The FPGA has its own AY, which follows every write to the real one, with a gentle low-pass so its noise sits behind the tones as it does through a real 128K. `tools/sim_ay.py` checks it in simulation. `tools/sim_hdmi.py` simulates the HDMI transmitter and decodes every packet it sends.
 
+## PC link
+
+The Tang Nano's USB socket also carries a serial port, and `tools/link.py` uses it to control the Spectrum from a PC:
+
+```
+python tools/link.py screen shot.png          # the Spectrum's screen, read from the FPGA's copy
+python tools/link.py type "J SYM+P SYM+P"     # type on the Spectrum's keyboard
+python tools/link.py load MANIC.TAP           # LOAD "" and play a .tap or .tzx from the PC
+python tools/link.py load MANIC.Z80           # a 48K .z80 or .sna snapshot, turned into a tape
+python tools/link.py tap MANIC.SNA manic.tap  # write that tape, e.g. for a tape player
+```
+
+The FPGA can't take over the Spectrum's bus on this board. Instead, while `link.py` types or plays a tape, the FPGA answers the Spectrum's keyboard reads itself, with the keys it is told and the tape's signal on the EAR bit. The Spectrum's own ROM loads the tape, at normal tape speed, and custom loaders work too (Marauder's countdown loader did). A snapshot becomes a tape that loads with `LOAD ""` like any other, then puts back the game's registers and carries on where it left off.
+
+That only works because the ULA sits behind resistors on the data bus on the 48K and the 128K (and the Harlequin clone), so the FPGA's answer wins without harm. **Don't use `key`, `type`, `load` or `play` on a +2A, +2B or +3**: there the gate array drives the bus directly.
+
 ## Test tapes
 
 Three test programs in `spectrum/`, each a `.tap` that loads and runs with no typing (`LOAD ""`). They're assembled with [sjasmplus](https://github.com/z00m128/sjasmplus), run in that folder:
@@ -121,6 +137,8 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [ ] Case
 - [x] HDMI with an AVI InfoFrame (4:3 flag) and the beeper's sound (V0.5)
 - [x] The 128K's AY sound chip over HDMI, in stereo (V0.8)
+- [x] PC link over USB: screen grabs, typing, tapes and 48K snapshots loaded from the PC (V0.9)
+- [ ] 128K snapshots through the PC link
 - [ ] Enhanced graphics modes for existing games
 
 ## Licence

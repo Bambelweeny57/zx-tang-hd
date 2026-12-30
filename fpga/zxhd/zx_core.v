@@ -23,9 +23,14 @@ module zx_core (
     output       ay_wr,           // toggles once per AY data write
     output [3:0] ay_reg,
     output [7:0] ay_data,
-    output       ay_reset
+    output       ay_reset,
+    // the PC link's serial port
+    input        uart_rx,
+    output       uart_tx
 );
     // ---- bus side
+    reg [1:0]  s_control = 0, s_ear = 0;     // from the PC link (see below)
+    reg [39:0] s_keys0 = 0, s_keys1 = 0;
     wire        ev_memw, ev_iow;
     wire [15:0] ev_addr;
     wire  [7:0] ev_data, rd_value;
@@ -35,7 +40,8 @@ module zx_core (
         .oe_al_n(oe_al_n), .oe_ah_n(oe_ah_n), .oe_d_n(oe_d_n), .dir_d(dir_d),
         .iorq_n(iorq_n), .rd_n(rd_n), .wr_n(wr_n), .mreq_n(mreq_n), .m1_n(m1_n),
         .ev_memw(ev_memw), .ev_iow(ev_iow), .ev_addr(ev_addr), .ev_data(ev_data),
-        .rd_value(rd_value), .driving(driving)
+        .rd_value(rd_value), .driving(driving),
+        .ula_control(s_control[1]), .keys(s_keys1), .ear(s_ear[1])
     );
 
     wire        vram_we, pal_we;
@@ -46,6 +52,8 @@ module zx_core (
     wire  [2:0] bord_wdata;
     wire  [5:0] pal_waddr, page;
     wire        model128, ulaplus_on, flash;
+    wire  [2:0] border;
+    wire  [7:0] umode;
 
     zx_ula ula (
         .clk(clk_bus), .int_n(int_n), .reset_n(reset_n),
@@ -56,7 +64,7 @@ module zx_core (
         .pal_we(pal_we), .pal_addr(pal_waddr), .pal_data(pal_wdata),
         .model128(model128), .page(page), .ulaplus_on(ulaplus_on), .flash(flash),
         .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
-        .ay_reset(ay_reset)
+        .ay_reset(ay_reset), .border_out(border), .umode_out(umode)
     );
 
     // ---- settings into the pixel clock domain (they change rarely)
@@ -68,11 +76,20 @@ module zx_core (
         s_plus    <= {s_plus[0],    ulaplus_on};
         s_flash   <= {s_flash[0],   flash};
     end
+    // status for the link (multi-bit, but they change rarely and are only read)
+    reg [5:0] s_page0 = 0, s_page1 = 0;
+    reg [2:0] s_bord0 = 0, s_bord1 = 0;
+    reg [7:0] s_umode0 = 0, s_umode1 = 0;
+    always @(posedge clk_pix) begin
+        s_page0 <= page;   s_page1 <= s_page0;
+        s_bord0 <= border; s_bord1 <= s_bord0;
+        s_umode0 <= umode; s_umode1 <= s_umode0;
+    end
     assign model128_px = s_model[1];
     assign ulaplus_px  = s_plus[1];
 
     // ---- RAMs: written by the bus side, read by the picture side
-    wire [13:0] vram_raddr;
+    wire [13:0] vram_raddr, video_vram_addr, link_vram_addr;
     wire  [7:0] vram_q;
     ram_2c #(.AW(14), .DW(8)) vram (
         .wclk(clk_bus), .we(vram_we), .waddr(vram_waddr), .wdata(vram_wdata),
@@ -86,7 +103,7 @@ module zx_core (
         .rclk(clk_pix), .raddr(bord_raddr), .rdata(bord_q)
     );
 
-    wire [5:0] pal_raddr;
+    wire [5:0] pal_raddr, video_pal_addr, link_pal_addr;
     wire [7:0] pal_q;
     ram_2c #(.AW(6), .DW(8)) pal (
         .wclk(clk_bus), .we(pal_we), .waddr(pal_waddr), .wdata(pal_wdata),
@@ -98,9 +115,32 @@ module zx_core (
         .clk(clk_pix), .x(x), .y(y),
         .model128(s_model[1]), .screen7(s_screen7[1]), .ulaplus_on(s_plus[1]), .flash(s_flash[1]),
         .bord_writing(s_buf[1]),
-        .vram_addr(vram_raddr), .vram_q(vram_q),
+        .vram_addr(video_vram_addr), .vram_q(vram_q),
         .bord_addr(bord_raddr), .bord_q(bord_q),
-        .pal_addr(pal_raddr), .pal_q(pal_q),
+        .pal_addr(video_pal_addr), .pal_q(pal_q),
         .r(r), .g(g), .b(b)
     );
+
+    // ---- the PC link: borrows the screen and palette read ports in the
+    // horizontal blanking; keys, control and EAR go to the bus side.
+    wire        borrow, control, ear;
+    wire [39:0] keys;
+    zx_link link (
+        .clk(clk_pix), .rx(uart_rx), .tx(uart_tx), .x(x),
+        .model128(s_model[1]), .page(s_page1), .border(s_bord1), .umode(s_umode1),
+        .borrow(borrow), .vram_addr(link_vram_addr), .vram_q(vram_q),
+        .pal_addr(link_pal_addr), .pal_q(pal_q),
+        .keys(keys), .control(control), .ear(ear)
+    );
+    assign vram_raddr = borrow ? link_vram_addr : video_vram_addr;
+    assign pal_raddr  = borrow ? link_pal_addr  : video_pal_addr;
+
+    // into the bus clock domain (the keys change rarely: a key is held for
+    // frames, so a half-updated matrix for a clock does no harm)
+    always @(posedge clk_bus) begin
+        s_control <= {s_control[0], control};
+        s_ear     <= {s_ear[0], ear};
+        s_keys0   <= keys;
+        s_keys1   <= s_keys0;
+    end
 endmodule

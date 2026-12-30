@@ -57,7 +57,9 @@ module zx_ula (
     output reg        ay_wr = 1'b0,     // toggles once per AY data write
     output reg  [3:0] ay_reg = 0,
     output reg  [7:0] ay_data = 0,
-    output            ay_reset
+    output            ay_reset,
+    output      [2:0] border_out,       // for the PC link's status
+    output      [7:0] umode_out
 );
     // ---- /INT and /RESET into our clock domain
     reg [2:0] s_int = 3'b111;
@@ -108,11 +110,13 @@ module zx_ula (
     reg [2:0] border = 3'd7;
     assign bord_addr = {bord_buf, tstate[16:2]};
     assign bord_data = border;
+    assign border_out = border;
 
     // ---- ULAplus registers
     reg [7:0] ureg  = 8'h00;     // selected register (group and entry)
     reg [7:0] umode = 8'h00;     // mode register
     assign ulaplus_on = umode[0];
+    assign umode_out  = umode;
 
     // Our own copy of the palette for reading it back
     reg [7:0] pal_copy [0:63];

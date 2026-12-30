@@ -18,6 +18,13 @@
 // data '245 around (DIR high = FPGA to Spectrum) and drives the value. The
 // FPGA's own outputs are gated by the raw /IORQ and /RD pins, so they switch
 // off within a few ns of the read ending, not three clocks later.
+//
+// While the PC link is in control it also answers IN from even ports, as the
+// ULA does: keys from the link (half-rows picked by A8-A15 low, as on the
+// Spectrum), bit 6 the tape's EAR, bits 5 and 7 high. The ULA answers too,
+// but behind the 470 ohm resistors between it and the CPU's data bus (R1-R8
+// on the 48K, R66-R73 on the Harlequin 128), so the '245 wins without harm.
+// Never on a +2A/+3: their gate array is on the CPU's bus itself.
 module zx_bus (
     input             clk,          // 67.5 MHz
     // shared pins and the three '245s' enables
@@ -39,6 +46,10 @@ module zx_bus (
     output reg  [7:0] ev_data = 8'h0,
     // value the FPGA returns for IN from port 0xFF3B
     input       [7:0] rd_value,
+    // the PC link (bus clock domain)
+    input             ula_control,      // answer IN from even ports
+    input      [39:0] keys,             // 1 = pressed, 5 bits a half-row
+    input             ear,
     output            driving           // high while answering a read (for an LED)
 );
     localparam [15:0] PORT_ULAPLUS_DATA = 16'hFF3B;
@@ -78,6 +89,16 @@ module zx_bus (
 
     // A8-A15 always comes last
     wire last_group = (group == 2'd1);
+
+    // keyboard: the keys of every half-row whose address line is low
+    reg [4:0] cols;
+    integer row;
+    always @(*) begin
+        cols = 5'd0;
+        for (row = 0; row < 8; row = row + 1)
+            if (!hi[row]) cols = cols | keys[row*5 +: 5];
+    end
+    wire [7:0] ula_value = {1'b1, ear, 1'b1, ~cols};
 
     always @(posedge clk) begin
         ev_memw <= 1'b0;
@@ -131,6 +152,11 @@ module zx_bus (
                 if ({hi, lo} == PORT_ULAPLUS_DATA && ior) begin
                     // Turn the data '245 round first; drive on the next clock
                     drive_value <= rd_value;
+                    dir_d       <= 1'b1;
+                    oe_d_n      <= 1'b0;
+                    state       <= TURN;
+                end else if (ula_control && !lo[0] && ior) begin
+                    drive_value <= ula_value;
                     dir_d       <= 1'b1;
                     oe_d_n      <= 1'b0;
                     state       <= TURN;

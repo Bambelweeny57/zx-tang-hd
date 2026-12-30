@@ -24,13 +24,16 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   8.4 kHz: the user heard the noise as harsh and too forward against the tones (on the
   Harlequin's own little speakers it sits in the background); V0.8's two stages (8.4 + 4.2 kHz)
   sound right to them. They also find the TV bassier than those speakers; that's the speakers.
+- V0.9 (2026-12-30): the PC link (see "PC link" below). From the PC: screen grabs, typing,
+  and tapes and 48K snapshots loaded through `LOAD ""`: MANIC.TAP on the 48K (191 s),
+  Marauder.tzx on the Harlequin (360 s, its countdown loader), MANIC.Z80 on the 48K (255 s).
 - `spectrum/zxhd_test.tap` passes on both (2026-12-30, V0.3): FLASH, ULAplus read-back ("OK A5":
   the FPGA driving the data bus for IN 0xFF3B works) and the 64-colour palette, and on the
   Harlequin the bank 5/7 paging incl. writes through 0xC000.
   For paging by hand in 128 BASIC, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.8 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+V0.9 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -165,7 +168,8 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   1.7734 MHz; on a 48K (no AY needed: the FPGA's AY follows the OUTs) all 1.3% lower.
   Checked in ZEsarUX 48k and 128k (screens) and on the 48K over HDMI (2026-12-30): every step
   as expected (434 Hz tones, left/middle/right, chord 258/325.5/386.5, buzz 213.5 Hz).
-- `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`.
+- `tools/sim_zxhd.py [48k] [128k]`: runs the testbench and writes `build/sim/*.png`. It forces
+  the PC link into control with two keys held and checks IN from even ports gives them.
 - `tools/build.sh <design> [--load | --flash]`: yosys, nextpnr-himbaechel, gowin_pack into
   `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash. A design's
   `clocks.py` (nextpnr `--pre-pack`) gives each clock net its real frequency: nextpnr doesn't
@@ -255,6 +259,34 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - Still open, for the +2B test: whether its edge connector carries what we need; its frame
   timing should match the 128K's (228 x 311); the +2A special all-RAM paging modes (0x1FFD bit
   0) aren't handled: banks 5/7 could then sit at other addresses.
+
+## PC link (V0.9, 2026-12-30)
+- The Tang's USB chip has a serial port next to its JTAG (COM7 here, 0403:6010), on FPGA pins
+  17 (TX) and 18 (RX), LVCMOS33. `zx_link.v` (pixel clock, 115200 8N1) and `tools/link.py`
+  (pyserial, in PlatformIO's Python; `python tools/link.py` lists the commands, as zx-touch7's
+  link.py). The protocol is in zx_link.v's header. `tools/sim_link.py` checks it.
+- Read-only: status, `screen FILE.png` (from the shadow screen; the link borrows the screen and
+  palette RAMs' read ports during horizontal blanking, x 724-855).
+- "PC in control" (only while link.py types or plays a tape, then off): zx_bus answers every
+  IN from an even port, as the ULA, with link.py's keys and the tape's EAR in bit 6 (bits 5, 7
+  high); the real keyboard is ignored meanwhile. Safe because the ULA is behind 470 R resistors
+  on the data bus: R1-R8 on the 48K (issue 3B netlist), R66-R73 on the Harlequin 128 (Superfo
+  Issue 4B schematic: keyboard/EAR through a 74HC541 onto that side). NOT on a +2A/+3 (gate
+  array on the CPU bus). Not checked yet: an original 128K / grey +2.
+- The Harlequin has its own Kempston port (74HC540 straight onto D0-D7 for INs with A5 low), so
+  the FPGA must never answer Kempston reads there. A PC-gamepad Kempston was dropped (user).
+- Tapes: link.py turns .tap/.tzx into pulse lengths (3.5 MHz T-states), streamed into a
+  2048-word FIFO in the FPGA (15-bit length, bit 15 = keep the level), played in real time.
+  TZX blocks 10-15, 20-25, info blocks; not 18/19. Load = type `LOAD ""` (48K: J SYM+P SYM+P
+  ENTER; 128K: ENTER on the menu for Tape Loader), then play.
+- Snapshots (48K .sna, .z80 v1-3): turned into a tape (no helper loaded by hand: the user
+  wanted only LOAD ""): BASIC `LOAD ""CODE: RANDOMIZE USR 16384`, a loader in the screen that
+  loads 0x5B00-0xFFFF with the ROM's LD-BYTES, then copies a ~75-byte stub just below the
+  snapshot's SP and jumps to it; the stub loads the screen and restores every register, IM,
+  IFF, border, then pops AF and returns to PC from words below SP. `link.py tap X.sna out.tap`
+  writes the tape (ZEsarUX-checked; also for TouchDuino). 48K only: on a 128K the Tape Loader
+  is 128 BASIC. The ROM's ISR can run for a moment after each LD-BYTES (it re-enables
+  interrupts): it may touch a few system variables of the snapshot.
 
 ## Rev 2 ideas: SD card, tape and snapshot loading (2026-12-30, not designed)
 - The user asked about loading tapes and snapshots from an SD card. Not on rev 1: the Tang's

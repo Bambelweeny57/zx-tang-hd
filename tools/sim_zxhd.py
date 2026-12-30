@@ -91,10 +91,22 @@ def capture(ops, number, line_t):
     ops.add(WAIT_CAP)
 
 
+def keys_in(ops):
+    """IN from even ports with the PC link in control (the test bench holds
+    ENTER and SYMBOL SHIFT): bits 0-4 the keys of the half-rows asked for,
+    bit 6 EAR (0), bits 5 and 7 high."""
+    ops.add(IN_, 0xBFFE, 0xBE)   # half-row 6: ENTER
+    ops.add(IN_, 0x7FFE, 0xBD)   # half-row 7: SYMBOL SHIFT
+    ops.add(IN_, 0x3FFE, 0xBC)   # both
+    ops.add(IN_, 0xFEFE, 0xBF)   # half-row 0: nothing
+    ops.add(IN_, 0x00FE, 0xBC)   # all half-rows
+
+
 def test_48k():
     ops = Ops()
     two_frames(ops)
     ops.add(CHECK_128, 0, 0)
+    keys_in(ops)
 
     # Attributes: white paper, black ink everywhere first
     for i in range(768):
@@ -152,6 +164,7 @@ def test_128k():
     ops = Ops()
     two_frames(ops)
     ops.add(CHECK_128, 0, 1)
+    keys_in(ops)
     for i in range(768):
         ops.add(MEMW, 0x5800 + i, 0x38)
     ops.write_text(0x4000, 10, 10, "SCREEN FIVE", attr=0x0E)         # yellow on blue
