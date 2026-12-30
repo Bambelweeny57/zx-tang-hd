@@ -18,7 +18,12 @@ module zx_core (
     output       model128_px,
     output       ulaplus_px,
     output       driving,
-    output       beeper          // bus clock domain
+    // sound, in the bus clock domain
+    output       beeper,
+    output       ay_wr,           // toggles once per AY data write
+    output [3:0] ay_reg,
+    output [7:0] ay_data,
+    output       ay_reset
 );
     // ---- bus side
     wire        ev_memw, ev_iow;
@@ -50,7 +55,8 @@ module zx_core (
         .bord_addr(bord_waddr), .bord_data(bord_wdata), .bord_buf(bord_buf),
         .pal_we(pal_we), .pal_addr(pal_waddr), .pal_data(pal_wdata),
         .model128(model128), .page(page), .ulaplus_on(ulaplus_on), .flash(flash),
-        .beeper(beeper)
+        .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
+        .ay_reset(ay_reset)
     );
 
     // ---- settings into the pixel clock domain (they change rarely)

@@ -17,14 +17,20 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   AVI InfoFrame (with V0.4's plain DVI it had to be set to 4:3 by hand); its zoom modes crop,
   Full/16:9/4:3/Auto show everything. The beeper plays over HDMI: BEEP 1,0 on the Harlequin
   measured 265.0 Hz through the capture card (middle C 1.3% sharp, as the 48 ROM's timing on a
-  3.5469 MHz 128K gives), key clicks too, peak about 14000. Next: an AY-3-8912 for 128K music.
+  3.5469 MHz 128K gives), key clicks too, peak about 14000.
+- V0.8 (2026-12-30): the 128K's AY over HDMI too, in ABC stereo. On the Harlequin
+  `PLAY "9c9c9c"` measured 261.2 Hz on the left only, `PLAY "9c","9e","9g"` C left, G right, E
+  half on both; Marauder's title music plays. V0.6 had no low-pass and V0.7 one stage at
+  8.4 kHz: the user heard the noise as harsh and too forward against the tones (on the
+  Harlequin's own little speakers it sits in the background); V0.8's two stages (8.4 + 4.2 kHz)
+  sound right to them. They also find the TV bassier than those speakers; that's the speakers.
 - `spectrum/zxhd_test.tap` passes on both (2026-12-30, V0.3): FLASH, ULAplus read-back ("OK A5":
   the FPGA driving the data bus for IN 0xFF3B works) and the 64-colour palette, and on the
   Harlequin the bank 5/7 paging incl. writes through 0xC000.
   For paging by hand in 128 BASIC, change only bit 3 and keep BANKM (23388) in step, e.g.
   `POKE 23388,PEEK 23388+8: OUT 32765,PEEK 23388` (and -8 back); a bare `OUT 32765,8` pages
   ROM 0 and bank 0 under 128 BASIC and resets it.
-V0.5 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+V0.8 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -115,7 +121,15 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   rule can't be read two ways. ECC as hdl-util/hdmi (checked: valid BCH codewords).
   `tools/sim_hdmi.py` simulates it and decodes every packet; run it after any change there.
 - `zxhd/zx_audio.v`: beeper (bit 4 of OUT to the ULA) as the fraction of each sample period it
-  was high, high-passed (~30 Hz), *24: 0..13500. Same on left and right.
+  was high, *24: 0..13500, the same on both sides; plus the AY (A left, C right, B half on
+  each) through a two-stage low-pass at 27 MHz (8.4 and 4.2 kHz), averaged over the sample
+  period, /512: 0..9900 a side. Each side then high-passed (~30 Hz).
+- `zxhd/zx_ay.v`: an AY-3-8912 following the Spectrum's writes (zx_ula decodes 0xFFFD select and
+  0xBFFD data, A15/A14/A1 as the 128K, also on a 48K for AY interfaces; each data write crosses
+  to the pixel clock as reg + data + toggle). Clock 1.7734 MHz on a 128K, 1.75 MHz on a 48K.
+  Tone, noise (17-bit LFSR), envelope and mixer as MAME's ay8910, Ayumi's volume table.
+  The 128K's own AY can't be read (no register reads needed: we see every write).
+  `tools/sim_ay.py` (testbench `zxhd/sim/tb_ay.v`) checks pitch, stereo, envelopes and noise.
 - The capture card's audio is "Digital Audio Interface (USB3 Digital Audio)" (ffmpeg dshow
   `-f dshow -i audio=...`). Record only that, never the laptop's microphone array.
 
@@ -150,6 +164,8 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   `build/` (git-ignored); `--load` puts it in SRAM, `--flash` in flash. A design's
   `clocks.py` (nextpnr `--pre-pack`) gives each clock net its real frequency: nextpnr doesn't
   carry the crystal's through the rPLL, and without it times everything against 12 MHz.
+  Yosys may name a clock net after a port inside a module (the pixel clock became
+  `audio.clk`), so `clocks.py` lists the names a clock may get and constrains the one present.
   Some placements route clk_ser into the CLKDIV off its dedicated path (warning "Failed to
   route net 'clk_ser'"), which can skew the pixel clock: build.sh then retries with the next
   seed (1-10). The same warning for `detect.zx_clk` is always there and harmless.

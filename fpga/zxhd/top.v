@@ -1,7 +1,7 @@
 // zx-tang-hd: Tang Nano 9K on the ZX Spectrum's expansion port.
 //
-// 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame (4:3) and the beeper
-// as 48 kHz sound. With no Spectrum (no CPU clock on zx_clk) it shows the
+// 720 x 576 at 50 Hz over HDMI, with an AVI InfoFrame (4:3) and the beeper and the
+// AY (ABC stereo) as 48 kHz sound. With no Spectrum (no CPU clock on zx_clk) it shows the
 // boot splash; with one, the Spectrum's picture rebuilt from its bus: screen
 // (48K and 128K, both screens), border with mid-frame changes, FLASH, and
 // the ULAplus 64-colour palette.
@@ -63,7 +63,9 @@ module top (
 
     // ---- the Spectrum picture
     wire [7:0] zx_r, zx_g, zx_b;
-    wire       model128, ulaplus, driving, beeper;
+    wire       model128, ulaplus, driving, beeper, ay_wr, ay_reset;
+    wire [3:0] ay_reg;
+    wire [7:0] ay_data;
     zx_core core (
         .clk_bus(clk_bus), .clk_pix(clk_pix),
         .sb(sb), .oe_al_n(oe_al_n), .oe_ah_n(oe_ah_n), .oe_d_n(oe_d_n), .dir_d(dir_d),
@@ -71,7 +73,8 @@ module top (
         .m1_n(zx_m1_n), .int_n(zx_int_n), .reset_n(zx_reset_n),
         .x(hx), .y(vy), .r(zx_r), .g(zx_g), .b(zx_b),
         .model128_px(model128), .ulaplus_px(ulaplus), .driving(driving),
-        .beeper(beeper)
+        .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
+        .ay_reset(ay_reset)
     );
 
     // ---- the splash (1 clock behind: delay 2 more)
@@ -91,16 +94,17 @@ module top (
     wire [7:0] b = spectrum ? zx_b : sp_d2[7:0];
 
     // ---- sound
-    wire [15:0] aud;
+    wire [15:0] aud_l, aud_r;
     wire        aud_tick;
-    zx_audio audio (.clk(clk_pix), .beeper(beeper), .enable(spectrum),
-                    .sample(aud), .tick(aud_tick));
+    zx_audio audio (.clk(clk_pix), .enable(spectrum), .model128(model128),
+                    .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
+                    .ay_reset(ay_reset), .left(aud_l), .right(aud_r), .tick(aud_tick));
 
     hdmi_tx hdmi (
         .clk_pix(clk_pix), .clk_ser(clk_ser), .reset(!locked),
         .r(r), .g(g), .b(b), .de(de_d[2]), .hsync(hs_d[2]), .vsync(vs_d[2]),
         .hx(hx_d[2]), .vy(vy_d[2]),
-        .aud_l(aud), .aud_r(aud), .aud_tick(aud_tick),
+        .aud_l(aud_l), .aud_r(aud_r), .aud_tick(aud_tick),
         .tmds_clk_p(tmds_clk_p), .tmds_clk_n(tmds_clk_n),
         .tmds_d_p(tmds_d_p), .tmds_d_n(tmds_d_n)
     );
