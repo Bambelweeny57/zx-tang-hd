@@ -267,7 +267,10 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   is about 5-6 mm from the Spectrum's back; they will do the same on a second board with the
   long-tail sockets and the finger board, so one case fits both (makers can leave the finger
   board out).
-- About 8 mm from the board's bottom edge to the desk. Design: a flat bottom plate over the
+- About 3 mm from the board's bottom edge to the desk on all three Spectrums tried (user,
+  2026-12-31; 8 mm was an earlier guess), so the cover's bottom is 0.7 mm up and its strips are
+  wedges 0.7 mm deep at the back face, 0 at the Spectrum end. The Tang button plungers run in
+  guide tubes (user's idea), a collar under each tube's end. Design: a flat bottom plate over the
   solder side with a rectangular cut-out for the edge socket, thin strips underneath that taper
   towards the Spectrum (slight tilt, like an old joystick interface); a box cover sliding over
   the back with a slot; HDMI cut-out on the side away from the Spectrum's power socket; M3 pan

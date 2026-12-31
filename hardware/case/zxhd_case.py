@@ -19,9 +19,9 @@ Three parts and some inlays:
           "HD" and the four Spectrum stripes go there, as 0.6 mm inlays (separate STLs, one per
           colour, for a multi-colour print; or print the plate alone and they are part of it).
   cover   a box that slides over the component side from behind, open towards the Spectrum: USB-C
-          cut-out on the left, HDMI on the right, a slot in its back for the finger board, holes
-          over the Tang's two buttons (either toggles HD), wedge-shaped strips underneath.
-  plunger two little pins through the cover's back wall onto the Tang's buttons.
+          cut-out on the left, HDMI on the right, a slot in its back for the finger board, guide
+          tubes over the Tang's two buttons (either toggles HD), wedge strips underneath.
+  plunger two pins in those tubes onto the Tang's buttons (a collar keeps each in its tube).
 Two M3 pan-head screws go from the plate through the board's mounting holes (H1/H2) into M3
 heat-set inserts in two posts of the cover.
 
@@ -52,7 +52,8 @@ FONT = "C:/Windows/Fonts/arialbd.ttf"
 
 # ---------------------------------------------------------------- measurements still to take
 # Placeholders (2026-12-31) until the user measures with calipers: each marked TODO.
-DESK_TO_EDGE = 13.5   # TODO desk -> centre line of the Spectrum's edge connector (48K, Harlequin, +2, +2B)
+DESK_TO_EDGE = 3.0 + 5.5   # desk -> the edge connector's centre line: the board's bottom edge is about
+                           # 3 mm off the desk on all three Spectrums tried (user, 2026-12-31)
 SOLDER_GAP = 5.5      # TODO Spectrum's back face -> our board's solder side, plugged in
 SOCKET_PROUD = 3.0    # TODO the edge socket's body stands this far off the solder side (legs left long)
 TAILS = 2.0           # TODO cut legs and solder joints on the solder side, tallest
@@ -105,9 +106,13 @@ FINGER_SLOT_H = FINGER[2] + 2 * 0.5
 BUTTON_HOLE = 3.0 + 2 * FIT
 PLUNGER_D, COLLAR_D, COLLAR_T = 3.0, 5.0, 1.0
 PLUNGER_OUT = 1.0     # the plungers stick out of the back this far
+TUBE_D = 6.5          # guide tubes from the back wall towards the buttons, around the plungers
+TRAVEL = 0.8          # the collar's play between the tube's end and the button
+# Wedge strips under the cover, front to back (user, 2026-12-31): with the board 3 mm off the desk
+# the cover's bottom is 0.7 mm above it; the strips fill that at the back face (resting on the
+# desk there, against the HDMI cable's pull) and taper to nothing at the Spectrum end.
 FOOT_W = 5.0
 FOOT_X = [6.0, W / 2, W - 6.0]
-FOOT_GAP_BACK, FOOT_GAP_FRONT = 0.3, 1.5   # feet above the desk: back end, Spectrum end (the taper)
 INLAY = 0.6
 LOGO_TEXT, LOGO_SIZE = "HD", 22.0
 STRIPES = [("red", (0.85, 0.1, 0.1)), ("yellow", (0.95, 0.8, 0.1)),
@@ -148,6 +153,7 @@ IY_FRONT = TAILS                                # the cover's open edge meets th
 OX0, OX1, OZ0, OZ1 = IX0 - WALL, IX1 + WALL, IZ0 - WALL, IZ1 + WALL
 OY_BACK = IY_BACK - WALL
 PLATE_Y0, PLATE_Y1 = TAILS, TAILS + PLATE_T
+TUBE_END_Y = TANG_DY - BUTTON_TOP_N - COLLAR_T - TRAVEL   # the guide tubes end here, over the buttons
 
 
 def box(x0, y0, z0, x1, y1, z1):
@@ -179,14 +185,13 @@ def make_cover():
     # holes over the Tang's buttons
     for xn, yn in BUTTONS_N:
         p = tang_pt(xn, yn, 0)
-        c = c.cut(cyl_y(p.x, p.z, BUTTON_HOLE, OY_BACK - 1, IY_BACK + 0.1))
-    # wedge strips under the bottom: touching down at the back, rising towards the Spectrum
+        c = c.fuse(cyl_y(p.x, p.z, TUBE_D, IY_BACK + 0.1, TUBE_END_Y))
+        c = c.cut(cyl_y(p.x, p.z, BUTTON_HOLE, OY_BACK - 1, TUBE_END_Y + 0.1))
     for fx in FOOT_X:
-        pts = [V(fx - FOOT_W / 2, OY_BACK, OZ0), V(fx - FOOT_W / 2, OY_BACK, FOOT_GAP_BACK),
-               V(fx - FOOT_W / 2, IY_FRONT, FOOT_GAP_FRONT), V(fx - FOOT_W / 2, IY_FRONT, OZ0),
-               V(fx - FOOT_W / 2, OY_BACK, OZ0)]
-        face = Part.Face(Part.makePolygon(pts))
-        c = c.fuse(face.extrude(V(FOOT_W, 0, 0)))
+        x0 = fx - FOOT_W / 2
+        pts = [V(x0, OY_BACK, OZ0 + 0.1), V(x0, OY_BACK, 0.0), V(x0, IY_FRONT, OZ0),
+               V(x0, IY_FRONT, OZ0 + 0.1), V(x0, OY_BACK, OZ0 + 0.1)]
+        c = c.fuse(Part.Face(Part.makePolygon(pts)).extrude(V(FOOT_W, 0, 0)))
     return c.removeSplitter()
 
 
@@ -262,8 +267,9 @@ def make_plate():
 
 # ---------------------------------------------------------------- the plungers
 def make_plunger():
-    gap = (TANG_DY - BUTTON_TOP_N) - IY_BACK            # button top -> inside of the back wall
-    length = gap + WALL + PLUNGER_OUT - 0.3
+    """A pin through the guide tube, its collar between the tube's end and the button: drop the
+    two in with the cover on its back before the board goes in."""
+    length = (TANG_DY - BUTTON_TOP_N) - (OY_BACK - PLUNGER_OUT) - 0.3   # button top -> past the back
     s = Part.makeCylinder(COLLAR_D / 2, COLLAR_T)
     s = s.fuse(Part.makeCylinder(PLUNGER_D / 2, length))
     return s.removeSplitter(), length
@@ -396,6 +402,7 @@ def main():
     screw = (PLATE_Y1 - CB_DEPTH) + BOARD_T + INSERT_L - 0.5   # head seat -> 0.5 short of the insert's end
     print("screws: M3 pan head, %.1f mm under the head at most (use the next shorter)" % screw)
     print("plungers: %.1f long" % pl_len)
+    print("strips: %.1f mm deep at the back, 0 at the front" % OZ0)
 
     bad = clashes([("cover", cover), ("plate", plate)], parts, tang)
     for cname, oname, v, b in bad:
