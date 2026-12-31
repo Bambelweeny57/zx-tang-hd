@@ -262,6 +262,13 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   It checks every case part against the board, its KiCad parts (C5's 6.7 mm disc model left out),
   the sockets, the finger board and the Tang: "clashes: 0".
 - Rev 1's Tang sits in 3 mm turned-pin sockets too (user, 2026-12-31; its caps are low ones).
+- First plate print (2027-01-01): the boss broke off with the slicer's support (7 mm boss round a
+  6.4 counterbore that runs 0.6 into it: 0.3 wall); the walls (a rim for the cover) didn't fit
+  the board; the socket notch bound (body taken as 72.64 x 9.4; measured 74 x 9.6 at its widest).
+  Now: 10 mm bosses (H1's trimmed at x 8.8 for U1's pin), bridging layers over the counterbores
+  (no supports), a closed socket window (0.5 mm round), one wall along the board's right edge
+  (the cover's own walls locate the left and top: it was kept as the user printed it), and
+  `plate-test.stl` (one colour, no inlays) for a fit test.
 - Placeholders marked TODO in the script wait for the user's measurements (below).
 - The user sets the edge socket's legs about 3 mm proud of the board, so the board's solder side
   is about 5-6 mm from the Spectrum's back; they will do the same on a second board with the

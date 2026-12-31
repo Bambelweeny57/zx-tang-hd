@@ -13,9 +13,9 @@ Writes:
   hardware/case/build/       (git-ignored) zxhd-case-assembly.FCStd: the case with the board, its
                              parts and the Tang Nano, to look at in FreeCAD
 
-Three parts and some inlays:
-  plate   a flat plate between the board's solder side and the Spectrum, with a cut-out for the
-          edge socket. The part of it above the Spectrum's back can be seen from the keyboard:
+Three parts and some inlays (plate-test.stl: the plate in one colour, without them):
+  plate   a flat plate between the board's solder side and the Spectrum, with a window for the
+          edge socket and a wall along the board's right edge. The part of it above the Spectrum's back can be seen from the keyboard:
           "HD" and the four Spectrum stripes go there, as 0.6 mm inlays (separate STLs, one per
           colour, for a multi-colour print; or print the plate alone and they are part of it).
   cover   a box that slides over the component side from behind, open towards the Spectrum: USB-C
@@ -69,7 +69,7 @@ W, H = 75.0, 72.0
 BOARD_T = 1.6
 PITCH = 2.54
 EDGE_BY = H - 5.5                       # J1 centre line, board y
-EDGE_BODY = (28 * PITCH + 1.52, 9.4)    # the edge socket's body, along x and z
+EDGE_BODY = (74.0, 9.6)                # the edge socket's body at its widest, along x and z (user, 2027-01-01)
 EDGE_DEPTH = 15.24                      # its height off the board (towards the Spectrum)
 HOLES = [(4.5, 46.0), (W - 4.5, 46.0)]  # H1, H2 (board x, y), M3
 TANG_PIN1_X = W / 2 - 11.5 * PITCH      # 8.29
@@ -90,11 +90,13 @@ BUTTON_TOP_N = 3.10
 # ---------------------------------------------------------------- printing / fit
 FIT = 0.35            # clearance around fitted parts (TouchDuino's case: 0.2 printed far too tight)
 SLIDE = 0.5           # board edge -> cover's inside
-CUT_FIT = 0.5         # around the edge socket's body
+CUT_FIT = 0.5         # around the edge socket's body (the first print bound: the body was taken as 72.64 x 9.4)
 CLEAR = 1.0           # tallest part -> cover's back wall
 WALL = 1.8
 PLATE_T = 2.0
-LIP_W, LIP_H = 1.2, 1.5   # the plate's rim inside the cover
+FRAME_W = 1.2         # the plate's wall along the board's right edge, FIT clear of it: the cover
+FRAME_OVER = 0.8      # leaves 4.65 mm there for rev 1's HDMI, but its own walls locate the left and
+                      # top edges (SLIDE). The wall comes up this far past the solder side.
 M3_HOLE = 3.4
 INSERT_HOLE = 4.0     # TODO for a 4.4 mm insert (check the insert maker's figure)
 POST_D = 7.0
@@ -147,7 +149,7 @@ USB = tang_pt(USB_END_N, USB_YC_N, USB_ZC_N)
 
 # cover inside
 IX0 = min(0.0, USB.x) - SLIDE
-IX1 = max(W + SLIDE, HDMI.x + 0.3)
+IX1 = max(W + SLIDE, HDMI.x + 0.3)            # rev 1's HDMI overhangs the board's right edge by 4.3
 IZ0 = BOARD_Z - SLIDE
 IZ1 = BOARD_Z + H + SLIDE
 TOP_PART_Y = TANG_DY - TANG_TOP_PART
@@ -241,13 +243,10 @@ def stripes_solids(region):
 
 def make_plate():
     p = box(OX0, PLATE_Y0, OZ0, OX1, PLATE_Y1, OZ1)
-    # the rim that sits inside the cover
-    rim = box(IX0 + FIT, PLATE_Y0 - LIP_H, IZ0 + FIT, IX1 - FIT, PLATE_Y0 + 0.1, IZ1 - FIT)
-    rim = rim.cut(box(IX0 + FIT + LIP_W, PLATE_Y0 - LIP_H - 1, IZ0 + FIT + LIP_W,
-                      IX1 - FIT - LIP_W, PLATE_Y0 + 1, IZ1 - FIT - LIP_W))
-    p = p.fuse(rim)
-    # the edge socket: a notch up from the bottom
-    p = p.cut(box(W / 2 - EDGE_BODY[0] / 2 - CUT_FIT, PLATE_Y0 - LIP_H - 1, OZ0 - 1,
+    # the wall along the board's right edge (inside the cover, which locates the other edges)
+    p = p.fuse(box(W + FIT, -FRAME_OVER, IZ0 + FIT, W + FIT + FRAME_W, PLATE_Y0 + 0.1, IZ1 - FIT))
+    # the edge socket: a window, with the plate carrying on below it
+    p = p.cut(box(W / 2 - EDGE_BODY[0] / 2 - CUT_FIT, -FRAME_OVER - 1, EDGE_Z - EDGE_BODY[1] / 2 - CUT_FIT,
                   W / 2 + EDGE_BODY[0] / 2 + CUT_FIT, PLATE_Y1 + 1, EDGE_Z + EDGE_BODY[1] / 2 + CUT_FIT))
     # bosses onto the solder side at H1/H2, screw holes, counterbores for the heads
     for hx, hy in HOLES:
@@ -272,9 +271,10 @@ def make_plate():
     for name, rgb, s in stripes_solids((-OX0, v_lo, OZ1 + 1.0)):
         s = face_map(s, 0, 0).common(p)
         inlays.append((name, rgb, s))
+    plain = p                                    # one colour, no logo: the test plate
     for _, _, s in inlays:
         p = p.cut(s)
-    return p.removeSplitter(), inlays
+    return p.removeSplitter(), inlays, plain
 
 
 # ---------------------------------------------------------------- the plungers
@@ -404,7 +404,7 @@ def main():
     for d in (OUT, PREVIEW, BUILD):
         os.makedirs(d, exist_ok=True)
     cover = make_cover()
-    plate, inlays = make_plate()
+    plate, inlays, plain = make_plate()
     plunger, pl_len = make_plunger()
     parts, tang = assembly()
 
@@ -417,6 +417,9 @@ def main():
     print("strips: %.1f mm deep at the back, 0 at the front" % OZ0)
 
     bad = clashes([("cover", cover), ("plate", plate)], parts, tang)
+    v = cover.common(plain).Volume
+    if v > 0.01:
+        bad.append(("cover", "plate", v, cover.common(plain).BoundBox))
     for cname, oname, v, b in bad:
         print("CLASH %s / %s: %.2f mm3 at x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f"
               % (cname, oname, v, b.XMin, b.XMax, b.YMin, b.YMax, b.ZMin, b.ZMax))
@@ -425,6 +428,7 @@ def main():
     # parts to print
     write_stl(to_print(cover, "back down"), os.path.join(OUT, "cover.stl"))
     write_stl(to_print(plate, "face down"), os.path.join(OUT, "plate.stl"))
+    write_stl(to_print(plain, "face down"), os.path.join(OUT, "plate-test.stl"))
     # inlays keep the plate's placing, so they drop into it in the slicer (load all as one object)
     for name, _, s in inlays:
         q = s.copy()
