@@ -11,9 +11,13 @@
 // attribute bytes for each 8-pixel cell (16 output pixels) are fetched one
 // cell ahead, in the cell's first two clocks.
 //
-// The border comes from the slot record: each output pixel is mapped to the
-// Spectrum T-state at which the TV beam would draw it, and the colour the
-// border had in that 4 T-state slot is shown, so loading stripes look right.
+// The border and the ULAplus palette come from the event log of the last
+// whole Spectrum frame: each output pixel is mapped to the Spectrum T-state
+// at which the TV beam would draw it, and every border change and palette
+// write logged up to that T-state has been applied, so loading stripes and
+// raster colour effects land where they did on the Spectrum (the picture's
+// 50 Hz and the Spectrum's 50.08 Hz don't drift them apart). The log starts
+// with the whole palette and border, applied in the vertical blanking.
 // First screen pixel: T 14336 (48K, 224 T a line) or 14361 (128K, 228 T).
 //
 // Colours: the Spectrum's 15 (normal D7, bright FF) or, with ULAplus on, the
@@ -39,15 +43,20 @@ module zx_video (
     input             screen7,      // show bank 7 (128K port 0x7FFD bit 3)
     input             ulaplus_on,
     input             flash,
-    input             bord_writing, // which border record the Spectrum is filling
+    input             bord_writing, // which event log the Spectrum is filling
     input             smooth,       // Scale2x on the screen
     // shadow screen RAM read port
     output     [13:0] vram_addr,
     input       [7:0] vram_q,       // one clock after the address
-    // border slot RAM read port
-    output     [15:0] bord_addr,
-    input       [2:0] bord_q,
-    // palette RAM read port
+    // event log read port, and the counts of the two logs (bus clock domain)
+    output     [11:0] log_addr,
+    input      [31:0] log_q,        // one clock after the address
+    input      [11:0] log_cnt0,
+    input      [11:0] log_cnt1,
+    // palette RAM: written here from the log, read for each pixel
+    output reg        pal_we = 1'b0,
+    output reg  [5:0] pal_waddr = 0,
+    output reg  [7:0] pal_wdata = 0,
     output      [5:0] pal_addr,
     input       [7:0] pal_q,
     output reg  [7:0] r = 0,
@@ -147,10 +156,43 @@ module zx_video (
     wire [16:0] tbase = model128 ? 17'd3391 : 17'd3558;   // BASE - 26 - 48 L
     wire [16:0] tpix  = tbase + lmul + {9'd0, x[9:2]};
 
-    // Show the complete record, chosen once per frame so a frame never mixes two
-    reg bord_show = 1'b0;
-    always @(posedge clk) if (x == 0 && y == 0) bord_show <= !bord_writing;
-    assign bord_addr = {bord_show, tpix[16:2]};
+    // ---- replay the last whole frame's log: chosen at the start of the
+    // vertical blanking, its snapshot (time 0) and anything before the first
+    // pixel applied in the blanking, then each entry once the picture's
+    // T-state reaches it (one entry every two clocks at most)
+    reg  [11:0] s_cnt0a = 0, s_cnt0 = 0, s_cnt1a = 0, s_cnt1 = 0;
+    reg         log_show = 1'b0, qv = 1'b0;
+    reg  [10:0] ptr = 0;
+    reg   [2:0] bcol = 3'd7;
+    wire [11:0] limit = log_show ? s_cnt1 : s_cnt0;
+    wire [16:0] rt = (y >= 10'd576) ? tbase : tpix;
+    assign log_addr = {log_show, ptr};
+    always @(posedge clk) begin
+        s_cnt0a <= log_cnt0; s_cnt0 <= s_cnt0a;
+        s_cnt1a <= log_cnt1; s_cnt1 <= s_cnt1a;
+        pal_we  <= 1'b0;
+        qv      <= 1'b1;
+        if (x == 0 && y == 10'd576) begin
+            log_show <= !bord_writing;
+            ptr      <= 0;
+            qv       <= 1'b0;
+        end else if (qv && {1'b0, ptr} < limit && log_q[30:14] <= rt) begin
+            if (log_q[31])
+                bcol <= log_q[2:0];
+            else begin
+                pal_we    <= 1'b1;
+                pal_waddr <= log_q[13:8];
+                pal_wdata <= log_q[7:0];
+            end
+            ptr <= ptr + 1'b1;
+            qv  <= 1'b0;                    // the next entry is out a clock later
+        end
+`ifdef SIM_LOG
+        if (x == 0 && y == 10'd576) $display("REPLAY start buf %0d cnt %0d/%0d", !bord_writing, s_cnt0, s_cnt1);
+        if (qv && {1'b0, ptr} < limit && log_q[30:14] <= rt && y < 80)
+            $display("REPLAY y %0d x %0d rt %0d ptr %0d q %h", y, x, rt, ptr, log_q);
+`endif
+    end
 
     // ---- stage 1: paper colour chosen, border colour arrives from its RAM
     reg       s1_paper = 0, s1_ink = 0;
@@ -167,10 +209,10 @@ module zx_video (
     wire [2:0] a_ink    = s1_attr[2:0];
     // Normal colours: FLASH swaps ink and paper every 16 frames
     wire       show_ink = s1_ink ^ (a_flash && flash);
-    wire [2:0] std_grb  = !s1_paper ? bord_q : (show_ink ? a_ink : a_paper);
+    wire [2:0] std_grb  = !s1_paper ? bcol : (show_ink ? a_ink : a_paper);
     wire       std_bright = s1_paper && a_bright;
     // ULAplus: FLASH and BRIGHT pick the CLUT; the border uses CLUT 0's paper
-    assign pal_addr = !s1_paper ? {3'b001, bord_q} :
+    assign pal_addr = !s1_paper ? {3'b001, bcol} :
                       s1_ink    ? {a_flash, a_bright, 1'b0, a_ink} :
                                   {a_flash, a_bright, 1'b1, a_paper};
 

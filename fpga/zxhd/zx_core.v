@@ -59,9 +59,9 @@ module zx_core (
     wire        vram_we, pal_we;
     wire [13:0] vram_waddr;
     wire  [7:0] vram_wdata, pal_wdata;
-    wire [15:0] bord_waddr;
-    wire        bord_buf;
-    wire  [2:0] bord_wdata;
+    wire        bord_buf, log_we;
+    wire [11:0] log_waddr, log_cnt0, log_cnt1;
+    wire [31:0] log_wdata;
     wire  [5:0] pal_waddr, page;
     wire        model128, ulaplus_on, flash;
     wire  [2:0] border;
@@ -72,7 +72,8 @@ module zx_core (
         .ev_memw(ev_memw), .ev_iow(ev_iow), .ev_addr(ev_addr), .ev_data(ev_data),
         .rd_value(rd_value),
         .vram_we(vram_we), .vram_addr(vram_waddr), .vram_data(vram_wdata),
-        .bord_addr(bord_waddr), .bord_data(bord_wdata), .bord_buf(bord_buf),
+        .bord_buf(bord_buf), .log_we(log_we), .log_addr(log_waddr), .log_data(log_wdata),
+        .log_cnt0(log_cnt0), .log_cnt1(log_cnt1),
         .pal_we(pal_we), .pal_addr(pal_waddr), .pal_data(pal_wdata),
         .model128(model128), .page(page), .ulaplus_on(ulaplus_on), .flash(flash),
         .beeper(beeper), .ay_wr(ay_wr), .ay_reg(ay_reg), .ay_data(ay_data),
@@ -108,17 +109,21 @@ module zx_core (
         .rclk(clk_pix), .raddr(vram_raddr), .rdata(vram_q)
     );
 
-    wire [15:0] bord_raddr;
-    wire  [2:0] bord_q;
-    ram_2c #(.AW(16), .DW(3)) bord (
-        .wclk(clk_bus), .we(1'b1), .waddr(bord_waddr), .wdata(bord_wdata),
-        .rclk(clk_pix), .raddr(bord_raddr), .rdata(bord_q)
+    // the event log (border changes and palette writes, two frames)
+    wire [11:0] log_raddr;
+    wire [31:0] log_q;
+    ram_2c #(.AW(12), .DW(32)) evlog (
+        .wclk(clk_bus), .we(log_we), .waddr(log_waddr), .wdata(log_wdata),
+        .rclk(clk_pix), .raddr(log_raddr), .rdata(log_q)
     );
 
-    wire [5:0] pal_raddr, video_pal_addr, link_pal_addr;
+    // the picture's palette, written by its replay of the event log
+    wire [5:0] pal_raddr, video_pal_addr, link_pal_addr, vpal_waddr;
+    wire [7:0] vpal_wdata;
+    wire       vpal_we;
     wire [7:0] pal_q;
     ram_2c #(.AW(6), .DW(8)) pal (
-        .wclk(clk_bus), .we(pal_we), .waddr(pal_waddr), .wdata(pal_wdata),
+        .wclk(clk_pix), .we(vpal_we), .waddr(vpal_waddr), .wdata(vpal_wdata),
         .rclk(clk_pix), .raddr(pal_raddr), .rdata(pal_q)
     );
 
@@ -128,7 +133,8 @@ module zx_core (
         .model128(s_model[1]), .screen7(s_screen7[1]), .ulaplus_on(s_plus[1]), .flash(s_flash[1]),
         .bord_writing(s_buf[1]), .smooth(hd_px),
         .vram_addr(video_vram_addr), .vram_q(vram_q),
-        .bord_addr(bord_raddr), .bord_q(bord_q),
+        .log_addr(log_raddr), .log_q(log_q), .log_cnt0(log_cnt0), .log_cnt1(log_cnt1),
+        .pal_we(vpal_we), .pal_waddr(vpal_waddr), .pal_wdata(vpal_wdata),
         .pal_addr(video_pal_addr), .pal_q(pal_q),
         .r(r), .g(g), .b(b)
     );
