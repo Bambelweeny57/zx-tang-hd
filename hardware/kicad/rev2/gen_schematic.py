@@ -59,8 +59,10 @@ FP_SOCK24 = "Connector_PinSocket_2.54mm:PinSocket_1x24_P2.54mm_Vertical"
 # the tall square-pin sockets were loose and the Tang lost its only GND pin (rev 1, 2026-12-29).
 FP_EDGE = PROJECT_LIB + ":Spectrum_Edge_2x28_THT"        # drawn by gen_pcb.py
 FP_HOLE = "MountingHole:MountingHole_3.2mm_M3"
-FP_SW = "Button_Switch_THT:SW_PUSH_6mm"
-FP_J7 = "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+# right angle, out of the HDMI-side edge: no pressing them by accident with another interface plugged in
+FP_SW = "Button_Switch_THT:SW_Tactile_SPST_Angled_PTS645Vx58-2LFS"
+FP_J7 = "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Horizontal"   # right angle, out of the USB end
+FP_CAX = "Capacitor_THT:C_Axial_L3.8mm_D2.6mm_P7.50mm_Horizontal"     # lies flat under the Tang
 LVC245 = "SN74LVC245ADW"
 AHCT125 = "74AHCT125D"
 
@@ -77,9 +79,9 @@ PARTS = {
     "U5.5": ("74xx:74AHCT125", AHCT125, FP_SO14, (52, 64), 5),   # power
     "J5": ("Connector_Generic:Conn_01x24", "Tang J5: 1x24 round-pin strip", FP_SOCK24, (146, 26)),
     "J6": ("Connector_Generic:Conn_01x24", "Tang J6: 1x24 round-pin strip", FP_SOCK24, (146, 70)),
-    "J7": ("Connector_Generic:Conn_01x05", "spare FPGA pins", FP_J7, (100, 84)),
-    "SW1": ("Switch:SW_Push", "RESET", FP_SW, (44, 82)),
-    "SW2": ("Switch:SW_Push", "NMI", FP_SW, (44, 90)),
+    "J7": ("Connector_Generic:Conn_01x04", "spare FPGA pins", FP_J7, (100, 84)),
+    "SW1": ("Switch:SW_Push", "RESET (PTS645VL58)", FP_SW, (44, 82)),
+    "SW2": ("Switch:SW_Push", "NMI (PTS645VL58)", FP_SW, (44, 90)),
     "D1": ("Diode:1N5817", "1N5817", "Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal", (56, 100)),
     "R1": ("Device:R", "10k", FP_R, (64, 100)),
     "R2": ("Device:R", "10k", FP_R, (68, 100)),
@@ -96,7 +98,7 @@ PARTS = {
     "C2": ("Device:C", "100n", FP_C, (118, 100)),
     "C3": ("Device:C", "100n", FP_C, (122, 100)),
     "C4": ("Device:C", "100n", FP_C, (126, 100)),
-    "C5": ("Device:C", "100n", FP_C, (130, 100)),
+    "C5": ("Device:C", "100n axial", FP_CAX, (130, 100)),
     "C6": ("Device:C", "100n", FP_C, (134, 100)),
     "H1": ("Mechanical:MountingHole", "M3", FP_HOLE, (30, 100)),
     "H2": ("Mechanical:MountingHole", "M3", FP_HOLE, (36, 100)),
@@ -148,7 +150,7 @@ TANG_J5 = [NC] * 4 + SB + ["L_" + s for s in STROBES] + ["~{OE_AL}", "~{OE_AH}"]
 # Tang J6: 1 = FPGA 63, 2-9 = 86-79 (1.8 V bank), 10 = 77, 11 = 76, 12-17 HDMI, 18 = +5V,
 # 19 = 48, 20 = 49, 21 = 31, 22 = 32, 23 = GND, 24 = +3V3
 TANG_J6 = {str(n): NC for n in range(1, 25)} | {
-    "1": "~{DRV_ROMCS}", "2": "~{BTN_NMI}", "3": "SPARE_85", "4": "SPARE_84",
+    "1": "~{DRV_ROMCS}", "2": "~{BTN_NMI}", "3": "SPARE_85",
     "10": "~{DRV_RESET}", "11": "SPARE_76",
     "18": "TANG_5V", "19": "~{OE_D}", "20": "DIR_D", "21": "~{DRV_NMI}", "22": "~{DRV_WAIT}",
     "23": "GND", "24": "+3V3"}
@@ -168,7 +170,7 @@ CONNECTIONS = {
            "7": "GND", "14": "+5V"},
     "J5": {str(i + 1): n for i, n in enumerate(TANG_J5)},
     "J6": TANG_J6,
-    "J7": {"1": "GND", "2": "+3V3", "3": "SPARE_76", "4": "SPARE_85", "5": "SPARE_84"},
+    "J7": {"1": "GND", "2": "+3V3", "3": "SPARE_76", "4": "SPARE_85"},
     "SW1": {"1": "RESET_SW", "2": "GND"},
     "SW2": {"1": "NMI_SW", "2": "GND"},
     "D1": {"A": "+5V", "K": "TANG_5V"},
@@ -205,7 +207,7 @@ NOTES = [
                "answers and for reads of its ROM. U1-U3 share SB0-SB7: the FPGA enables one at a time."),
     ((62, 94), "J5, J6: sockets for the Tang Nano 9K. Its J5 pins 1-4 (FPGA 36-39) are left to its own "
                "microSD slot. It runs from the Spectrum's 5 V through D1 and powers the '245s from its 3.3 V."),
-    ((92, 78), "J7: spare FPGA pins. 3 = FPGA 76 (3.3 V); 4, 5 = FPGA 85, 84: 1.8 V ONLY."),
+    ((92, 78), "J7: spare FPGA pins. 3 = FPGA 76 (3.3 V); 4 = FPGA 85: 1.8 V ONLY."),
 ]
 POWER_EXTRA = ["TANG_5V"]       # power nets that are labels, for the PCB's net classes
 

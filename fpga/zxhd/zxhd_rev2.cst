@@ -2,9 +2,9 @@
 // Not used by the build yet: tools/build.sh still takes zxhd.cst (rev 1). The ports below
 // that zxhd's top.v doesn't have yet (drv_*, btn_nmi_n) come with the rev 2 firmware.
 // Header J5 is the left row (pins 38 ... 57), J6 the right row. Only 3.3 V pins go to the
-// '245s and U5; pins 79-86 on J6 are 1.8 V (the NMI button, two spares on J7).
-// Pins 36-39 (J5 1-4) are left to the Tang Nano's own microSD slot (which pin is which
-// signal: check Sipeed's schematic when the SD card design starts).
+// '245s and U5; pins 79-86 on J6 are 1.8 V (the NMI button, a spare on J7).
+// Pins 36-39 (J5 1-4) are left to the Tang Nano's own microSD slot: 36 CLK, 37 CMD (MOSI),
+// 38 DAT3 (CS), 39 DAT0 (MISO), from Sipeed's schematic (Tang_nano_9K_3674).
 
 IO_LOC  "clk" 52;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;

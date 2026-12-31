@@ -1,7 +1,9 @@
 """Make the rev 2 main board (zx-tang-hd-rev2.kicad_pcb) from the schematic's netlist, with the
 parts placed. Same size (75 x 72 mm), edge socket and mounting holes as rev 1; the Tang Nano
-moved 3 mm left (its USB-C and microSD end flush with the left edge, HDMI 6 mm in from the
-right), SMD '245s in a row below it, U5, the RESET and NMI buttons and J7 above the edge socket.
+on 3 mm turned-pin sockets with its USB-C and microSD end flush with the left edge (HDMI inside
+the right edge), SMD '245s in a row below it, U5 above the edge socket, the right-angle RESET
+and NMI buttons out of the right edge, J7 right angle out of the left. The footprints carry 3D
+models of the sockets and the Tang Nano (see set_models).
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" gen_pcb.py
 
@@ -51,7 +53,7 @@ W, H = 75.0, 72.0           # board size, mm
 # The side facing the Spectrum (B), in one row between the Tang Nano's socket rows, read from
 # that side as: signature lines, name and link, logo (in board coordinates, mirrored: the lines
 # at the right, the logo at the left). No pads there: R1-R8, R11 and D1/C5 stop above y 18.
-BACK_TEXT = (("HDMI and ULAplus for the ZX Spectrum. This side faces the Spectrum.", W / 2, 6.4, 1.0),
+BACK_TEXT = (("HDMI and ULAplus for the ZX Spectrum. This side faces the Spectrum.", 43.0, 16.0, 1.0),
              ("ZX-TANG-HD", 30.0, 20.4, 2.5), ("github.com/Bambelweeny57/zx-tang-hd", 30.0, 23.8, 1.0))
 SIGNATURE = ("ZX-TANG-HD rev 2.0", "Designed by Bambelweeny57", "for Submeson Brain Corporation")
 SIGN_AT = (60.5, 18.2)      # the lines' top centre (1 mm text, line 0.15 mm: the board maker's minimum)
@@ -64,25 +66,40 @@ EDGE_Y = H - 5.5            # J1's centre line: the Spectrum's PCB is level with
 EDGE_ROWS = 5.08
 EDGE_BODY = (28 * PITCH + 1.52, 9.4)
 
-# Tang Nano 9K: 69 x 25.4 mm (taken as centred on its header rows), rows 22.86 mm apart
+# Tang Nano 9K, from Sipeed's drawing and 3D model (Tang_Nano_9K_3672): 70.04 x 26.02 mm, rows
+# 22.86 mm apart, 1.56 mm in from the long sides; pin 1 2.53 mm from the USB-C end, pin 24 9.1 mm
+# from the HDMI end. USB-C sticks out 1.9 mm past its end, HDMI 3.5 mm.
 TANG_ROW_J6, TANG_ROW_J5 = 3.5, 3.5 + 22.86
-TANG_SHIFT = 3.0                            # rev 2: 3 mm left of centre, its USB-C end flush with the edge
-TANG_PIN1_X = W / 2 - 11.5 * PITCH - TANG_SHIFT   # its pin 1s at the USB end (left)
-TANG_SIZE = (69.0, 25.4)
+TANG_PIN1_X = 2.54          # rev 2: its USB-C end flush with the board's left edge
+TANG_SIZE = (70.04, 26.02)
+TANG_END = (2.53, 1.56)     # pin 1 to the USB end, the J6 row to the board's top side
+# It sits on 3 mm turned-pin sockets, its own header plastic (2.54 mm) on top of them: its PCB
+# 5.54 mm up. Its underside parts hang 2.55 mm below that (3.0 mm above this board) in the first
+# 23 mm from the USB end, the microSD slot among them; elsewhere it's clear down to its PCB, so
+# only low parts (axial, lying flat) go under it, at x 24-61.
+SOCKET_H = 3.0
+TANG_UP = SOCKET_H + 2.54
 
 CHIP_Y = 36.5               # the SMD '245s' centre line (pins 1-10, the Tang side, on top)
 CAP_Y = 39.0                # their 100n caps: pad 1 (+3V3), pad 2 (GND) 5 mm above
-LOW_Y = 52.0                # the lower band: U5, the buttons, J7
+LOW_Y = 52.0                # the lower band: U5, R9, R10
+CHIP_X = {"U2": 9.5, "U1": 26.5, "U4": 43.5, "U3": 60.5}
+SW_X = W - 2.64             # the angled switches' body front flush with the right (HDMI side) edge
+J7_AT = (4.09, 60.6)        # the angled header's body flush with the left (USB) edge, pin 1 lowest
+R_X = [24.0, 33.75, 43.5, 53.25]          # the resistors under the Tang, lying along x
+ROW_Y = [6.9, 10.2, 13.6]
 
 # reference labels moved from where the footprint puts them: (x, y) on the board, mm
 REF_AT = {"J5": (TANG_PIN1_X + 1.2, TANG_ROW_J5 - 2.2), "J6": (TANG_PIN1_X + 1.2, TANG_ROW_J6 + 2.2),
-          "U1": (28.0, CHIP_Y + 7.6), "U2": (11.0, CHIP_Y + 7.6), "U3": (62.0, CHIP_Y + 7.6),
-          "U4": (45.0, CHIP_Y + 7.6), "U5": (25.0, LOW_Y + 5.0),
-          "C1": (36.5, CAP_Y + 2.4), "C2": (19.5, CAP_Y + 2.4), "C3": (72.6, CAP_Y + 2.4),
-          "C4": (53.5, CAP_Y + 2.4), "C6": (32.5, LOW_Y + 4.5),
-          "SW1": (56.25, LOW_Y + 7.2), "SW2": (66.75, LOW_Y + 7.2), "J7": (15.2, 59.0), "R10": (46.6, LOW_Y + 0.8)}
-REF_AT |= {f"R{i}": (13.0 + 4 * (i - 1), 7.4) for i in range(1, 9)}
-REF_AT |= {"R11": (49.0, 7.4)}
+          "U5": (25.0, LOW_Y + 5.0), "C1": (35.0, CAP_Y + 2.4), "C2": (18.0, CAP_Y + 2.4),
+          "C3": (63.5, 47.4), "C4": (52.0, CAP_Y + 2.4), "C6": (32.5, LOW_Y + 4.5),
+          "R10": (46.6, LOW_Y + 0.8), "J7": (8.0, 51.1)}
+REF_AT |= {u: (x, CHIP_Y + 7.6) for u, x in CHIP_X.items()}
+REF_AT["U3"] = (55.6, CHIP_Y + 7.6)
+RES = {"R1": (0, 0), "R2": (1, 0), "R3": (2, 0), "R4": (3, 0),
+       "R5": (0, 1), "R6": (1, 1), "R7": (2, 1), "R8": (3, 1), "R11": (0, 2)}
+REF_AT |= {r: (R_X[i] + 3.81, ROW_Y[j]) for r, (i, j) in RES.items()}
+REF_AT |= {"C5": (37.75, ROW_Y[2]), "D1": (49.08, ROW_Y[2])}
 
 # ref -> (x, y, rotation in degrees) of the footprint's origin (pin 1 for THT parts and
 # headers, the centre for the SOICs)
@@ -91,30 +108,57 @@ PLACE = {
     # Tang Nano sockets: rotated so pin 1 is on the left and the pins run to the right
     "J6": (TANG_PIN1_X, TANG_ROW_J6, 90),
     "J5": (TANG_PIN1_X, TANG_ROW_J5, 90),
-    # the '245s across, pins 1-10 (A side, to the Tang) on top, 11-20 (B, the Spectrum) below
-    "U2": (11.0, CHIP_Y, 270), "U1": (28.0, CHIP_Y, 270), "U4": (45.0, CHIP_Y, 270),
-    "U3": (62.0, CHIP_Y, 270),
-    # their 100n caps, upright beside each chip's VCC pin (bottom right)
-    "C2": (19.5, CAP_Y, 90), "C1": (36.5, CAP_Y, 90), "C4": (53.5, CAP_Y, 90), "C3": (70.5, CAP_Y, 90),
-    # under the Tang Nano (low parts only, it sits 8.5 mm up on its sockets)
-    "D1": (52.0, 9.0, 0), "C5": (52.0, 14.0, 0), "R11": (49.0, 9.5, 270),
+    # their 100n caps, upright beside each chip's VCC pin (bottom right); U3's below it
+    "C2": (18.0, CAP_Y, 90), "C1": (35.0, CAP_Y, 90), "C4": (52.0, CAP_Y, 90), "C3": (61.0, 45.2, 0),
+    # under the Tang Nano: lying flat
+    "C5": (34.0, ROW_Y[2], 0), "D1": (44.0, ROW_Y[2], 0),
     "H1": (4.5, 46.0, 0), "H2": (W - 4.5, 46.0, 0),
-    # the lower band: U5 and the /RESET resistors, the buttons, the spare pins
+    # the lower band: U5 and the /RESET resistors
     "U5": (25.0, LOW_Y, 270), "C6": (32.5, LOW_Y + 2.5, 90),
     "R9": (36.0, LOW_Y - 4.0, 270), "R10": (50.0, LOW_Y - 3.0, 270),
-    "SW1": (53.0, LOW_Y, 0), "SW2": (63.5, LOW_Y, 0),
-    "J7": (2.5, 59.0, 90),     # pins left to right, clear of J1's body on the other side
+    # right angle, out of the HDMI-side edge: RESET above H2, NMI below it
+    "SW1": (SW_X, 30.5, 270), "SW2": (SW_X, 52.1, 270),
+    # right angle, out of the USB-side edge, below H1 and clear of J1's body on the other side
+    "J7": (J7_AT[0], J7_AT[1], 180),
 }
-PLACE |= {f"R{i}": (13.0 + 4 * (i - 1), 9.5, 270) for i in range(1, 9)}
+# the '245s across, pins 1-10 (A side, to the Tang) on top, 11-20 (B, the Spectrum) below
+PLACE |= {u: (x, CHIP_Y, 270) for u, x in CHIP_X.items()}
+PLACE |= {r: (R_X[i], ROW_Y[j], 0) for r, (i, j) in RES.items()}
 
 # silkscreen notes on this side: (text, x, y, size, angle)
-NOTES = [("RESET", 56.25, LOW_Y - 1.6, 1.0, 0), ("NMI", 66.75, LOW_Y - 1.6, 1.0, 0),
-         ("GND", 2.5, 55.6, 0.8, 90), ("3V3", 5.04, 55.6, 0.8, 90), ("P76", 7.58, 55.6, 0.8, 90),
-         ("P85", 10.12, 55.6, 0.8, 90), ("P84", 12.66, 55.6, 0.8, 90), ("1V8", 11.39, 52.9, 0.8, 0)]
+NOTES = [("SW1 RESET", 71.0, 39.4, 0.8, 0), ("SW2 NMI", 71.0, 60.3, 0.8, 0)]
+NOTES += [(t, 7.0 + 0.3 * len(t), J7_AT[1] - 2.54 * i, 0.8, 0)
+          for i, t in enumerate(("GND", "3V3", "P76", "P85 1V8"))]
 
 
 def mm(v):
     return pcbnew.FromMM(v)
+
+
+# 3D: the turned-pin sockets (make_socket_model.py) on J5 and J6, and Sipeed's model of the Tang
+# Nano (get_tang_model.py) on J5. In J5's model space pin n is at (0, -(n-1) * 2.54) and the J6
+# row at x = +22.86 (the footprint is turned 90 degrees on the board). Sipeed's model has the pins
+# along x (pin 1 at -62.48, the J5 row at y = -1.77, J6 at 21.09), the PCB's top at z = 0 and the
+# header plastic's bottom at z = -4.13: so turn it -90 degrees about z and lift its plastic onto
+# the sockets.
+SOCKET_MODEL = "${KIPRJMOD}/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl"
+TANG_MODEL = "${KIPRJMOD}/3d/Tang_Nano_9K_3672.step"
+TANG_MODEL_AT = ((1.77, -62.48, SOCKET_H + 4.13), (0, 0, 90))   # KiCad turns the model the other way: +90 here
+
+
+def set_models(fp, with_tang):
+    ms = fp.Models()
+    ms.clear()
+    m = pcbnew.FP_3DMODEL()
+    m.m_Filename = SOCKET_MODEL
+    ms.push_back(m)
+    if with_tang:
+        m = pcbnew.FP_3DMODEL()
+        m.m_Filename = TANG_MODEL
+        (ox, oy, oz), (rx, ry, rz) = TANG_MODEL_AT
+        m.m_Offset = pcbnew.VECTOR3D(ox, oy, oz)
+        m.m_Rotation = pcbnew.VECTOR3D(rx, ry, rz)
+        ms.push_back(m)
 
 
 def netlist():
@@ -331,6 +375,8 @@ def main():
             elif fname not in ("Reference", "Value", "Footprint"):
                 fp.SetField(fname, ftext)
                 fp.GetField(fname).SetVisible(False)
+        if ref in ("J5", "J6"):
+            set_models(fp, ref == "J5")
         x, y, rot = PLACE[ref]
         fp.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
         fp.SetOrientationDegrees(rot)
@@ -338,7 +384,7 @@ def main():
         if ref in REF_AT:
             fp.Reference().SetTextAngleDegrees(0)
             fp.Reference().SetPosition(pcbnew.VECTOR2I(mm(REF_AT[ref][0]), mm(REF_AT[ref][1])))
-        if ref.startswith("H"):
+        if ref.startswith("H") or ref.startswith("SW"):
             fp.Reference().SetVisible(False)
         fp.SetValue(value)
         board.Add(fp)
@@ -364,7 +410,7 @@ def main():
     outline(board, 0, 0, W, H)
 
     # the Tang Nano's outline and which way round it goes
-    tx1, ty1 = W / 2 - TANG_SHIFT - TANG_SIZE[0] / 2, (TANG_ROW_J6 + TANG_ROW_J5) / 2 - TANG_SIZE[1] / 2
+    tx1, ty1 = TANG_PIN1_X - TANG_END[0], TANG_ROW_J6 - TANG_END[1]
     tx2, ty2 = tx1 + TANG_SIZE[0], ty1 + TANG_SIZE[1]
     r = pcbnew.PCB_SHAPE(board)
     r.SetShape(pcbnew.SHAPE_T_RECT)
@@ -376,7 +422,7 @@ def main():
     mid = (ty1 + ty2) / 2
     text(board, "USB-C", tx1 + 2.2, mid, size=1.2, angle=90)
     text(board, "HDMI", tx2 - 2.0, mid, size=1.2, angle=90)
-    text(board, "TANG NANO 9K, CHIP SIDE OUT", W / 2 - TANG_SHIFT, 21.5, size=1.0)
+    text(board, "TANG NANO 9K, CHIP SIDE OUT", tx1 + TANG_SIZE[0] / 2, 21.5, size=1.0)
     for s_, x_, y_, size_, ang_ in NOTES:
         text(board, s_, x_, y_, size=size_, angle=ang_)
 

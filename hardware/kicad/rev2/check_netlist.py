@@ -25,7 +25,7 @@ TANG_FPGA = {
     "J5": [38, 37, 36, 39, 25, 26, 27, 28, 29, 30, 33, 34, 40, 35, 41, 42, 51, 53, 54, 55,
            56, 57, None, None],
     "J6": [63, 86, 85, 84, 83, 82, 81, 80, 79, 77, 76] + [None] * 7 + [48, 49, 31, 32, None, None]}
-SPARE = {"SPARE_76", "SPARE_85", "SPARE_84"}      # J7 only: no port in the .cst
+SPARE = {"SPARE_76", "SPARE_85"}      # J7 only: no port in the .cst
 # board net -> FPGA port name in the .cst
 PORT = {f"SB{i}": f"sb[{i}]" for i in range(8)} | {
     "~{OE_AL}": "oe_al_n", "~{OE_AH}": "oe_ah_n", "~{OE_D}": "oe_d_n", "DIR_D": "dir_d",

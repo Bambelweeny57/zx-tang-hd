@@ -3460,7 +3460,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Connector_Generic:Conn_01x05"
+		(symbol "Connector_Generic:Conn_01x04"
 			(pin_names
 				(offset 1.016)
 				(hide yes)
@@ -3471,7 +3471,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "J"
-				(at 0 7.62 0)
+				(at 0 5.08 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -3480,7 +3480,7 @@
 					)
 				)
 			)
-			(property "Value" "Conn_01x05"
+			(property "Value" "Conn_01x04"
 				(at 0 -7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -3512,7 +3512,7 @@
 					)
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -3545,9 +3545,9 @@
 					)
 				)
 			)
-			(symbol "Conn_01x05_1_1"
+			(symbol "Conn_01x04_1_1"
 				(rectangle
-					(start -1.27 6.35)
+					(start -1.27 3.81)
 					(end 1.27 -6.35)
 					(stroke
 						(width 0.254)
@@ -3555,17 +3555,6 @@
 					)
 					(fill
 						(type background)
-					)
-				)
-				(rectangle
-					(start -1.27 5.207)
-					(end 0 4.953)
-					(stroke
-						(width 0.1524)
-						(type default)
-					)
-					(fill
-						(type none)
 					)
 				)
 				(rectangle
@@ -3613,7 +3602,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 5.08 0)
+					(at -5.08 2.54 0)
 					(length 3.81)
 					(name "Pin_1"
 						(effects
@@ -3631,7 +3620,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 2.54 0)
+					(at -5.08 0 0)
 					(length 3.81)
 					(name "Pin_2"
 						(effects
@@ -3649,7 +3638,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 0 0)
+					(at -5.08 -2.54 0)
 					(length 3.81)
 					(name "Pin_3"
 						(effects
@@ -3667,7 +3656,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 -2.54 0)
+					(at -5.08 -5.08 0)
 					(length 3.81)
 					(name "Pin_4"
 						(effects
@@ -3677,24 +3666,6 @@
 						)
 					)
 					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -5.08 -5.08 0)
-					(length 3.81)
-					(name "Pin_5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -9397,26 +9368,9 @@
 		)
 		(uuid "230ceb49-bafe-5e09-b939-b5aab3c98d81")
 	)
-	(wire
-		(pts
-			(xy 365.76 157.48)
-			(xy 363.22 157.48)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e9dad82f-ac2f-5cb0-90f3-2d4e5f5b5460")
-	)
-	(label "SPARE_84"
-		(at 363.22 157.48 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "a8e08e95-fc80-599d-aa5a-20b3bca002fd")
+	(no_connect
+		(at 365.76 157.48)
+		(uuid "d3663fed-eb05-5814-9916-ce946b18382e")
 	)
 	(no_connect
 		(at 365.76 160.02)
@@ -9632,7 +9586,7 @@
 		(uuid "0c3275fd-a80e-5a36-af09-c223be0f7920")
 	)
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x05")
+		(lib_id "Connector_Generic:Conn_01x04")
 		(at 254 213.36 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -9641,7 +9595,7 @@
 		(dnp no)
 		(uuid "0a343ef8-f202-56e4-8984-faa350e1fd4b")
 		(property "Reference" "J7"
-			(at 254 205.74 0)
+			(at 254 208.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9656,7 +9610,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Horizontal"
 			(at 254 213.36 0)
 			(hide yes)
 			(effects
@@ -9674,7 +9628,7 @@
 				)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
 			(at 254 213.36 0)
 			(hide yes)
 			(effects
@@ -9695,9 +9649,6 @@
 		(pin "4"
 			(uuid "dd005e7e-9ec9-5172-be82-53bcc8c93f2d")
 		)
-		(pin "5"
-			(uuid "d9c4925e-9c17-504f-b5b5-f8d66ba36dba")
-		)
 		(instances
 			(project "zx-tang-hd-rev2"
 				(path "/24ab2148-ccc0-5acd-bfb3-152e3916a2be"
@@ -9706,17 +9657,6 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 248.92 208.28)
-			(xy 246.38 208.28)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3668410d-3272-5085-937e-080dadc6509c")
 	)
 	(wire
 		(pts
@@ -9740,16 +9680,6 @@
 		)
 		(uuid "58383217-4c75-5f2d-93a2-077973197f4a")
 	)
-	(label "SPARE_76"
-		(at 246.38 213.36 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "c1943800-49b8-51e4-990d-c632c71970cc")
-	)
 	(wire
 		(pts
 			(xy 248.92 215.9)
@@ -9761,7 +9691,7 @@
 		)
 		(uuid "2e3e3150-136a-54c4-b566-f1ca68160cf8")
 	)
-	(label "SPARE_85"
+	(label "SPARE_76"
 		(at 246.38 215.9 180)
 		(effects
 			(font
@@ -9769,7 +9699,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6fac5d86-0900-5d4e-9ffc-3159e7a730a1")
+		(uuid "498a0381-7726-5f04-b104-6715b6bb79ce")
 	)
 	(wire
 		(pts
@@ -9782,7 +9712,7 @@
 		)
 		(uuid "3531aad8-c329-5c0c-8215-8756418e6150")
 	)
-	(label "SPARE_84"
+	(label "SPARE_85"
 		(at 246.38 218.44 180)
 		(effects
 			(font
@@ -9790,7 +9720,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "22dcbabf-0ede-51c7-8ce0-bbaeda99f5e5")
+		(uuid "9f6c590c-43ce-5ab0-94af-3d7bec669679")
 	)
 	(symbol
 		(lib_id "Switch:SW_Push")
@@ -9810,7 +9740,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "RESET"
+		(property "Value" "RESET (PTS645VL58)"
 			(at 111.76 209.804 0)
 			(effects
 				(font
@@ -9818,7 +9748,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm"
+		(property "Footprint" "Button_Switch_THT:SW_Tactile_SPST_Angled_PTS645Vx58-2LFS"
 			(at 111.76 203.2 0)
 			(hide yes)
 			(effects
@@ -9910,7 +9840,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "NMI"
+		(property "Value" "NMI (PTS645VL58)"
 			(at 111.76 230.124 0)
 			(effects
 				(font
@@ -9918,7 +9848,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm"
+		(property "Footprint" "Button_Switch_THT:SW_Tactile_SPST_Angled_PTS645Vx58-2LFS"
 			(at 111.76 223.52 0)
 			(hide yes)
 			(effects
@@ -11592,7 +11522,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "100n"
+		(property "Value" "100n axial"
 			(at 330.835 256.54 0)
 			(effects
 				(font
@@ -11601,7 +11531,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm"
+		(property "Footprint" "Capacitor_THT:C_Axial_L3.8mm_D2.6mm_P7.50mm_Horizontal"
 			(at 331.1652 257.81 0)
 			(hide yes)
 			(effects
@@ -14577,7 +14507,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 246.38 208.28 270)
+		(at 246.38 210.82 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
@@ -14585,7 +14515,7 @@
 		(dnp no)
 		(uuid "1e69e132-804f-5505-bdc6-cd110aecc577")
 		(property "Reference" "#PWR042"
-			(at 240.03 208.28 0)
+			(at 240.03 210.82 0)
 			(hide yes)
 			(effects
 				(font
@@ -14594,7 +14524,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 242.57 208.28 0)
+			(at 242.57 210.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14602,7 +14532,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 246.38 208.28 0)
+			(at 246.38 210.82 0)
 			(hide yes)
 			(effects
 				(font
@@ -14611,7 +14541,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 246.38 208.28 0)
+			(at 246.38 210.82 0)
 			(hide yes)
 			(effects
 				(font
@@ -14620,7 +14550,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 246.38 208.28 0)
+			(at 246.38 210.82 0)
 			(hide yes)
 			(effects
 				(font
@@ -14642,7 +14572,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 246.38 210.82 90)
+		(at 246.38 213.36 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
@@ -14650,7 +14580,7 @@
 		(dnp no)
 		(uuid "2b7b8f11-a860-5f19-9875-6f2ae7ee09a2")
 		(property "Reference" "#PWR043"
-			(at 250.19 210.82 0)
+			(at 250.19 213.36 0)
 			(hide yes)
 			(effects
 				(font
@@ -14659,7 +14589,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 242.824 210.82 0)
+			(at 242.824 213.36 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14667,7 +14597,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 246.38 210.82 0)
+			(at 246.38 213.36 0)
 			(hide yes)
 			(effects
 				(font
@@ -14676,7 +14606,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 246.38 210.82 0)
+			(at 246.38 213.36 0)
 			(hide yes)
 			(effects
 				(font
@@ -14685,7 +14615,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 246.38 210.82 0)
+			(at 246.38 213.36 0)
 			(hide yes)
 			(effects
 				(font
@@ -15389,7 +15319,7 @@
 		)
 		(uuid "7af740fc-5da6-5eeb-9b07-f5c457fefe7d")
 	)
-	(text "J7: spare FPGA pins. 3 = FPGA 76 (3.3 V); 4, 5 = FPGA 85, 84: 1.8 V ONLY."
+	(text "J7: spare FPGA pins. 3 = FPGA 76 (3.3 V); 4 = FPGA 85: 1.8 V ONLY."
 		(exclude_from_sim no)
 		(at 233.68 198.12 0)
 		(effects
@@ -15398,7 +15328,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "581ffdb6-4f8f-5401-95a0-5fba5af5ffa4")
+		(uuid "de069080-e0b2-5120-8e7f-ea3a2b94c8b2")
 	)
 	(sheet_instances
 		(path "/"
