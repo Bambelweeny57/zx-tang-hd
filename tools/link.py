@@ -17,6 +17,10 @@ Any number of commands, done in order:
                         Or a 48K .sna or .z80 snapshot, turned into a tape first
                         (see snapshot_tape): 48K only, about 5 minutes
     play FILE           the same without the typing
+    play FILE from N [to M]   only blocks N to M of a .tap (see blocks): for
+                        multi-part programs that load their next part later,
+                        where you would stop the tape in between
+    blocks FILE         list a .tap's blocks, numbered
     tap FILE OUT.tap    write the tape a snapshot is turned into (no link needed)
     wait SECONDS
 
@@ -221,13 +225,31 @@ def data_pulses(data, zero, one, last_bits=8):
     return out
 
 
-def read_tap(blob):
+def tap_blocks(blob):
+    """A .tap's blocks (flag byte first, checksum last)."""
     out, i = [], 0
     while i + 2 <= len(blob):
         n = blob[i] | blob[i + 1] << 8
-        out += standard_block(blob[i + 2:i + 2 + n])
+        out.append(blob[i + 2:i + 2 + n])
         i += 2 + n
     return out
+
+
+def read_tap(blob, first=0, last=None):
+    out = []
+    for b in tap_blocks(blob)[first:None if last is None else last + 1]:
+        out += standard_block(b)
+    return out
+
+
+def list_blocks(path):
+    for k, b in enumerate(tap_blocks(open(path, "rb").read())):
+        if b[0] == 0 and len(b) == 19:
+            kind = ("Program", "Number array", "Character array", "Bytes")[b[1] & 3]
+            print(f"{k:3}  header  {kind:15} {b[2:12].decode('latin1')!r}  "
+                  f"length {b[12] | b[13] << 8}, start {b[14] | b[15] << 8}")
+        else:
+            print(f"{k:3}  data    {len(b) - 2} bytes")
 
 
 def read_tzx(blob):
@@ -481,22 +503,32 @@ def to_words(pulses):
     return words
 
 
-def play(link, path):
+def play(link, path, first=0, last=None):
     low = path.lower()
     if low.endswith((".sna", ".z80")):
         pulses = read_tap(snapshot_file(path))
     else:
         blob = open(path, "rb").read()
-        pulses = read_tzx(blob) if low.endswith(".tzx") else read_tap(blob)
+        if low.endswith(".tzx"):
+            if first or last is not None:
+                sys.exit("from/to: .tap files only")
+            pulses = read_tzx(blob)
+        else:
+            pulses = read_tap(blob, first, last)
+            if first or last is not None:
+                print(f"blocks {first} to {last if last is not None else 'the end'}")
     words = to_words(pulses)
     total = sum(w & 0x7FFF for w in words) / 3.5e6
     print(f"{path}: {len(words)} pulses, {total:.0f} s at tape speed")
     link.tape_clear(0)
-    i, free, start, shown = 0, 2048, time.monotonic(), -1
+    i, free, start, shown, dry = 0, 2048, time.monotonic(), -1, 0
     while i < len(words):
         if free >= 64:
             n = min(255, free - 8, len(words) - i)
             free = link.push(words[i:i + n])
+            if i and free + n >= 2048:                 # it ran dry before this push
+                dry += 1
+                print(f"  warning: the tape FIFO ran empty at {time.monotonic() - start:.0f} s", flush=True)
             i += n
         else:
             time.sleep(0.02)
@@ -510,7 +542,7 @@ def play(link, path):
         if st["free"] == 2048 and not st["playing"]:
             break
         time.sleep(0.1)
-    print(f"  played in {time.monotonic() - start:.0f} s")
+    print(f"  played in {time.monotonic() - start:.0f} s" + (f", ran dry {dry} times" if dry else ""))
 
 
 # ---- HD and the PSRAM
@@ -595,6 +627,9 @@ def main(args):
         open(args[2], "wb").write(snapshot_file(args[1]))
         print(f"wrote {args[2]}")
         return
+    if args[0] == "blocks":                            # no link needed
+        list_blocks(args[1])
+        return
     link = Link()
     try:
         while args:
@@ -617,7 +652,14 @@ def main(args):
                 link.control(True)
                 if cmd == "load":
                     type_keys(link, "ENTER" if link.status()["model128"] else "J SYM+P SYM+P ENTER")
-                play(link, path)
+                first, last = 0, None
+                if args[:1] == ["from"]:
+                    args.pop(0); first = int(args.pop(0))
+                if args[:1] == ["to"]:
+                    args.pop(0); last = int(args.pop(0))
+                play(link, path, first, last)
+            elif cmd == "blocks":
+                list_blocks(args.pop(0))
             elif cmd == "wait":
                 time.sleep(float(args.pop(0)))
             elif cmd == "hd":

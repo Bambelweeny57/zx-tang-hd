@@ -300,6 +300,11 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   2048-word FIFO in the FPGA (15-bit length, bit 15 = keep the level), played in real time.
   TZX blocks 10-15, 20-25, info blocks; not 18/19. Load = type `LOAD ""` (48K: J SYM+P SYM+P
   ENTER; 128K: ENTER on the menu for Tape Loader), then play.
+  Multi-part tapes (a loader that runs each part, then LOADs the next) can't be played
+  straight through: `link.py blocks FILE` lists the blocks, `play FILE from N [to M]` plays
+  some (.tap only); feed each part when the last one waits in LOAD. play warns if the FIFO
+  runs dry. CR_ERROR.TAP (48K AY demo, 2026-12-31): parts 1-3 ran fed like that; the last
+  (blocks 14-15) gives "R Tape loading error" after them, but loads and runs after a reset.
 - Snapshots (48K .sna, .z80 v1-3): turned into a tape (no helper loaded by hand: the user
   wanted only LOAD ""): BASIC `LOAD ""CODE: RANDOMIZE USR 16384`, a loader in the screen that
   loads 0x5B00-0xFFFF with the ROM's LD-BYTES, then copies a ~75-byte stub just below the
