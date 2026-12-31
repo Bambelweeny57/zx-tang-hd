@@ -153,6 +153,7 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 - [ ] 128K snapshots through the PC link
 - [x] PSRAM, and a full-colour picture from it over HDMI, switched by button or PC (V1.1)
 - [x] HD: Scale2x smoothing for every game, switched by button or PC (V1.2)
+- [x] Border and ULAplus palette changes replayed at their exact T-state, so raster colour effects stand still (V1.3)
 - [ ] More HD: colour clash correction, 1280x720 with Scale3x
 
 ## Licence

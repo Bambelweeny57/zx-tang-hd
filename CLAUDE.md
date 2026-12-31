@@ -37,7 +37,11 @@ paging, ULAplus) works on a rev 1 main board (no finger board), seen through the
   card from the PSRAM shown in the screen area, the buttons and `hd on/off` switch it.
 - V1.2 (2026-12-30): HD = Scale2x smoothing on the screen (see "HD" below). On the 48K: text,
   CIRCLE and Manic Miner's title (sun, hills, tree, lettering) clearly smoother, colours exact.
-V1.2 is in the desk Tang Nano's flash (2026-12-30). Schematic and both PCBs in `hardware/kicad`.
+- V1.3 (2026-12-31): border and ULAplus palette from an event log, replayed by T-state (see
+  "Video output"). On the 48K 3B the Multicolour.tap ULAplus demo's full-screen bands now stand
+  still; with V1.2 (palette written at once, our 50.000 Hz picture against the 48K's 50.08 Hz)
+  a seam (a solid band and a black strip) rolled up the screen every ~12 s.
+V1.3 is in the desk Tang Nano's flash (2026-12-31). Schematic and both PCBs in `hardware/kicad`.
 
 Stray pixels, fixed in V0.3 (2026-12-30): white pixels where black should be (a gap in the
 128K menu box's bottom line, specks on Marauder), the same bytes every time, not on the
@@ -127,6 +131,18 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   N = 6144, CTS = 27000 fixed. One packet per island, so the channel 0 bit 3 "first character"
   rule can't be read two ways. ECC as hdl-util/hdmi (checked: valid BCH codewords).
   `tools/sim_hdmi.py` simulates it and decodes every packet; run it after any change there.
+- Border and palette timing (V1.3): zx_ula logs every border change and ULAplus palette write
+  with its T-state in `evlog` (ram_2c 4096 x 32, two 2048-entry logs, one per Spectrum frame,
+  `bord_buf` picks; entry {border?, T 17 bits, entry 6, value 8}). Each log starts with a
+  snapshot of the whole palette and the border at T 0. zx_video picks the finished log at
+  y = 576, applies the snapshot in the blanking and each entry once the picture's T-state
+  reaches it (border into a register, palette into the pal RAM, which only the replay writes,
+  on the pixel clock). So changes land on their own line however the two frame rates drift,
+  one frame (20 ms) late. `tools/sim_zxhd.py` 48k checks a palette write every line
+  ("palette raster: 0 rows wrong"). Its captures run the program two frames first: the picture
+  shows the last whole Spectrum frame, picked up to 1.6 ms before its own frame starts.
+  `SIM_DEFS=-DSIM_LOG` traces the log writes and the replay (output in `build/sim/*/out.txt`).
+  The extra logic pushed zx_psram's write-window compare off timing; it is now a clock ahead.
 - `zxhd/zx_audio.v`: beeper (bit 4 of OUT to the ULA) as the fraction of each sample period it
   was high, *24: 0..13500, the same on both sides; plus the AY (A left, C right, B half on
   each) through a two-stage low-pass at 27 MHz (8.4 and 4.2 kHz), averaged over the sample
@@ -153,7 +169,7 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   see which one is running (V0.1 in flash on 2026-12-21, V0.4 on 2026-12-30).
 - `fpga/zxhd/`: the full design. `top.v` (timing, splash/Spectrum switch, LEDs), `zx_core.v`
   (RAMs and clock-domain crossing), `zx_bus.v` (the '245 sequencer), `zx_ula.v` (model
-  detection, T-state counter, border record, paging, ULAplus), `zx_video.v` (the picture),
+  detection, T-state counter, event log, paging, ULAplus), `zx_video.v` (the picture),
   `ram_2c.v`, `zxhd.cst`, `sim/tb_zxhd.v` (Z80 and '245 models).
 - `spectrum/zxhd_test.asm` -> `zxhd_test.tap` (sjasmplus, run in `spectrum/`): a test tape that
   needs no typing. Loops: FLASH (border blue), 128K paging bank 5/7 incl. writes via 0xC000
@@ -332,7 +348,7 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   each 64 us Spectrum line, into a 2-line buffer) and the link (W/Q/L/D commands, see zx_link.v).
   Test image: RGB565, line t at die address t*128. Uploading 256x192 takes 10 s.
 - `tools/sim_psram.py` (`sim/tb_psram.v`, with a HyperRAM model) checks link writes/reads, a
-  register read and every pixel of the image. BSRAM 23/26 used.
+  register read and every pixel of the image. BSRAM 19/26 used (V1.3; 23 with the old border record).
 - The shadow screen starts empty after an SRAM load while the Spectrum is on: at the (c) message
   any key (or `link.py key ENTER`) makes the ROM clear the whole screen and fills it. The FPGA
   can't reset the Spectrum on rev 1 (U4 is input-only); a transistor bodge to /RESET (U4 pin 11)

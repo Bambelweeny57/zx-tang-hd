@@ -83,6 +83,14 @@ module zx_psram (
 
     // The device takes CA and write data on both CK edges; the controller
     // sets DQ at ph 2, two clocks before the edge at ph 0.
+    // The write data window, worked out a clock ahead (edge_n only changes at
+    // ph 0 and is used at ph 2): the sums and compares are too slow for one.
+    reg in_data = 1'b0, last_data = 1'b0;
+    always @(posedge clk) begin
+        in_data   <= edge_n + 1'b1 >= data_edge && edge_n + 1'b1 < data_edge + words;
+        last_data <= edge_n == data_edge + words - 1'b1;
+    end
+
     always @(posedge clk) begin
         rvalid <= 1'b0;
         // An RWDS edge seen at rw_in: take DQ as sampled 2-3 clocks after it
@@ -149,12 +157,12 @@ module zx_psram (
                 end
                 if (st == S_WRITE || (st == S_CMD && edge_n >= 7'd6 && t_wr)) begin
                     // edge_n edges done: the next one is edge_n + 1
-                    if (edge_n + 1'b1 >= data_edge && edge_n + 1'b1 < data_edge + words) begin
+                    if (in_data) begin
                         dq_out  <= wdata;
                         rwds_oe <= 1'b1;
                         widx    <= widx + 1'b1;
                     end
-                    if (edge_n == data_edge + words - 1'b1) st <= S_END;
+                    if (last_data) st <= S_END;
                 end
                 if (st == S_READ) begin
                     if (edge_n == 7'd8) listen <= 1'b1;

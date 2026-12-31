@@ -18,12 +18,13 @@ module tb;
   wire [13:0] vaddr; reg [7:0] vq = 0;
   always @(posedge clk) vq <= mem[vaddr];
 
-  wire [15:0] baddr; wire [5:0] paddr;
+  wire [11:0] laddr; wire [5:0] paddr;
   wire [7:0] r, g, b;
   zx_video dut (.clk(clk), .x(x), .y(y), .model128(1'b0), .screen7(1'b0), .ulaplus_on(1'b0),
                 .flash(1'b0), .bord_writing(1'b0), .smooth(SMOOTH[0]),
                 .vram_addr(vaddr), .vram_q(vq),
-                .bord_addr(baddr), .bord_q(3'd2), .pal_addr(paddr), .pal_q(8'h00),
+                .log_addr(laddr), .log_q(32'd0), .log_cnt0(12'd0), .log_cnt1(12'd0),
+                .pal_addr(paddr), .pal_q(8'h00),
                 .r(r), .g(g), .b(b));
 
   // the colour comes 3 clocks after x, y

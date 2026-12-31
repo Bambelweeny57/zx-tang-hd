@@ -83,11 +83,49 @@ def border_program(ops, line_t):
     ops.add(OUT_, 0x00FE, 1)
 
 
-def capture(ops, number, line_t):
-    """Capture the next whole output frame while the border program runs."""
+def raster_value(line):
+    """The ULAplus colour the raster test gives the border on a line."""
+    return (line * 37 + 11) & 0xFF
+
+
+def raster_program(ops, line_t):
+    """One frame of a ULAplus raster effect: border colour 0 is palette
+    entry 8, rewritten at the start of every line 16-299."""
+    for line in range(16, 300):
+        ops.add(WAIT_T, line * line_t + 10)
+        ops.add(OUT_, 0xFF3B, raster_value(line))
+
+
+def check_raster(frame, line_t):
+    """In the captured frame, the right border (x 700, T = line start + 149)
+    of Spectrum line L is output rows 2L - 32 and 2L - 31: each must show the
+    colour written at the start of line L."""
+    w = lambda v: (v << 5) | (v << 2) | (v >> 1)
+    bad = 0
+    for line in range(20, 290):
+        v = raster_value(line)
+        b3 = ((v & 3) << 1) | (1 if v & 3 else 0)
+        want = bytes((w((v >> 2) & 7), w(v >> 5), w(b3)))
+        for y in (2 * line - 32, 2 * line - 31):
+            got = frame[(y * 720 + 700) * 3:(y * 720 + 700) * 3 + 3]
+            if got != want:
+                if bad < 5:
+                    print(f"FAIL raster line {line} (row {y}): {got.hex()} want {want.hex()}")
+                bad += 1
+    print(f"palette raster: {bad} rows wrong of {2 * 270}")
+    return bad == 0
+
+
+def capture(ops, number, line_t, program=None):
+    """Capture the next whole output frame while the border program runs. The
+    picture shows the border and palette of the last whole Spectrum frame,
+    chosen up to 1.6 ms before its own frame starts, so two frames of the
+    program run first: then whatever the phase, it shows a program frame."""
+    for _ in range(2):
+        (program or border_program)(ops, line_t)
     ops.add(CAPTURE, 0, number)
     for _ in range(3):
-        border_program(ops, line_t)
+        (program or border_program)(ops, line_t)
     ops.add(WAIT_CAP)
 
 
@@ -157,6 +195,12 @@ def test_48k():
         ops.add(IN_, 0xFF3B, palette[i])
     ops.add(CHECK_PLUS, 0, 1)
     capture(ops, 1, 224)
+
+    # ULAplus raster: a new border colour every line, which must land on its
+    # own line of the picture (the palette writes are logged with their time)
+    ops.add(OUT_, 0x00FE, 0)             # border colour 0 = palette entry 8
+    ops.add(OUT_, 0xBF3B, 8)
+    capture(ops, 2, 224, raster_program)
     return ops
 
 
@@ -194,11 +238,12 @@ def run(name, ops, model128):
     exe = OSS_CAD / "bin"
     env = dict(os.environ)
     env["PATH"] = os.pathsep.join([str(exe), str(OSS_CAD / "lib"), env["PATH"]])
-    subprocess.run([str(exe / "iverilog.exe"), "-g2012", f"-Ptb.MODEL128={model128}",
+    subprocess.run([str(exe / "iverilog.exe"), "-g2012"] + os.environ.get("SIM_DEFS", "").split() + [ f"-Ptb.MODEL128={model128}",
                     "-o", str(work / "tb.vvp")] + [str(s) for s in sources], check=True, env=env)
     print(f"== {name}: {len(ops)} operations, simulating...", flush=True)
     result = subprocess.run([str(exe / "vvp.exe"), "-n", "tb.vvp"], cwd=work, env=env,
                             capture_output=True, text=True)
+    (work / "out.txt").write_text(result.stdout)
     print("\n".join(l for l in result.stdout.splitlines() if "readmemh" not in l)[-3000:])
     if result.returncode:
         print(result.stderr)
@@ -208,7 +253,10 @@ def run(name, ops, model128):
             png = OUT / f"{name}-{raw.stem}.png"
             write_png(png, 720, 576, data)
             print(f"wrote {png}")
-    return "0 errors" in result.stdout
+    ok = "0 errors" in result.stdout
+    if name == "48k":
+        ok &= check_raster((work / "frame2.rgb").read_bytes(), 224)
+    return ok
 
 
 def main():

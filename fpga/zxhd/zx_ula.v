@@ -41,9 +41,14 @@ module zx_ula (
     output reg  [7:0] vram_data = 0,
     // border slots write port: one 3-bit colour per 4 T-states, and which
     // of the two records is being written (the other one is complete)
-    output     [15:0] bord_addr,
+    // event log: border changes and palette writes with their T-states, one
+    // log per Spectrum frame (bord_buf picks which), replayed by the picture
     output reg        bord_buf = 1'b0,
-    output      [2:0] bord_data,
+    output reg        log_we = 1'b0,
+    output reg [11:0] log_addr = 0,
+    output reg [31:0] log_data = 0,
+    output reg [11:0] log_cnt0 = 0,     // entries in log 0 / 1 when it was finished
+    output reg [11:0] log_cnt1 = 0,
     // palette write port
     output reg        pal_we = 1'b0,
     output reg  [5:0] pal_addr = 0,
@@ -106,10 +111,16 @@ module zx_ula (
         end
     end
 
-    // ---- border: the current colour is written into its slot continuously
-    reg [2:0] border = 3'd7;
-    assign bord_addr = {bord_buf, tstate[16:2]};
-    assign bord_data = border;
+    // ---- the event log. Entry: {border?, T-state (17), palette entry (6),
+    // value (8)}; a border entry has the colour in bits 2-0. Each frame's log
+    // starts with the whole palette and the border colour at time 0, so the
+    // picture starts every frame right even if it skipped one. Up to 2048
+    // entries a frame (an OUT takes 11 T, so a frame has at most ~6000; real
+    // raster effects use one or a few a line). Address and data are set a
+    // clock before the write enable (see the stray-pixel note below).
+    reg  [2:0] border = 3'd7;
+    reg        bev = 1'b0, pev = 1'b0;      // a border change / palette write now
+    reg  [2:0] bev_col = 0;
     assign border_out = border;
 
     // ---- ULAplus registers
@@ -141,6 +152,42 @@ module zx_ula (
     // the same clock, one bit's block RAM sometimes still saw the previous
     // address: the attribute byte written next (0x47) cleared a bit of the
     // bitmap byte just written, on the 48K and the 128K alike (2026-12-30).
+    reg [11:0] wcount = 0;
+    reg        snap = 1'b0, lph = 1'b0, log_go = 1'b0;
+    reg  [6:0] snap_i = 0;
+    reg        ev_pend = 1'b0;
+    reg [31:0] ev_word = 0;
+    always @(posedge clk) begin
+        log_we <= log_go;
+        log_go <= 1'b0;
+        lph    <= !lph;
+        if (int_start) begin
+            if (bord_buf) log_cnt1 <= wcount; else log_cnt0 <= wcount;
+            wcount <= 0;
+            snap   <= 1'b1;
+            snap_i <= 0;
+        end else if (!lph && (snap || ev_pend) && wcount != 12'd2048) begin
+            log_addr <= {bord_buf, wcount[10:0]};
+            log_go   <= 1'b1;
+            wcount   <= wcount + 1'b1;
+            if (snap) begin
+                log_data <= snap_i[6] ? {1'b1, 17'd0, 11'd0, border}
+                                      : {1'b0, 17'd0, snap_i[5:0], pal_copy[snap_i[5:0]]};
+                snap_i   <= snap_i + 1'b1;
+                if (snap_i[6]) snap <= 1'b0;
+            end else begin
+                log_data <= ev_word;
+                ev_pend  <= 1'b0;
+            end
+        end
+        // after the write above, so an event arriving as one is written isn't lost
+        if (bev) begin ev_pend <= 1'b1; ev_word <= {1'b1, tstate, 11'd0, bev_col}; end
+        if (pev) begin ev_pend <= 1'b1; ev_word <= {1'b0, tstate, pal_addr, pal_data}; end
+`ifdef SIM_LOG
+        if (log_we) $display("LOG %0d @%0d: %h", log_addr, tstate, log_data);
+`endif
+    end
+
     reg vram_go = 1'b0, pal_go = 1'b0;
 
     always @(posedge clk) begin
@@ -148,6 +195,8 @@ module zx_ula (
         pal_we  <= pal_go;
         vram_go <= 1'b0;
         pal_go  <= 1'b0;
+        bev     <= 1'b0;
+        pev     <= pal_go;                  // pal_addr and pal_data are set by now
 
         if (in_reset) begin
             page  <= 6'd0;
@@ -165,6 +214,10 @@ module zx_ula (
                 if (!ev_addr[0]) begin
                     border <= ev_data[2:0];
                     beeper <= ev_data[4];
+                    if (ev_data[2:0] != border) begin
+                        bev     <= 1'b1;
+                        bev_col <= ev_data[2:0];
+                    end
                 end
                 if (model128 && !ev_addr[15] && ev_addr[14] && !ev_addr[1] && !page[5])
                     page <= ev_data[5:0];
