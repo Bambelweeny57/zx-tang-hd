@@ -131,6 +131,20 @@ The boards are made by scripts, so the netlist, the FPGA pins and the layout sta
 
 Rev 1 of the main board is built and working, so far without the finger board. Fit the Tang Nano with round-pin female headers that match its pins. The first socket strips tried (8.5 mm tall) held it too loosely: it often failed to start, and could pop out under the HDMI cable's weight.
 
+### Rev 2 (designed, not made)
+
+![The rev 2 main board from behind: the Tang Nano moved to the left edge, four SMD '245s, U5, the RESET and NMI buttons and J7 above the edge socket](hardware/kicad/rev2/zx-tang-hd-rev2-top.png)
+
+`hardware/kicad/rev2` has the same scripts for a rev 2 main board, the same size with the same edge socket, mounting holes and finger board:
+
+- The Tang Nano is 3 mm further left, its USB-C end flush with the edge, so HDMI is 6 mm in from the other side.
+- The bus moves off FPGA pins 36-39, so the Tang Nano's own microSD slot can be used (pins in `fpga/zxhd/zxhd_rev2.cst`).
+- The '245s are SMD (SOIC-20); everything else is still through-hole.
+- A 74AHCT125 (U5, SOIC-14) lets the FPGA drive ROMCS, /NMI, /RESET and /WAIT. Taking ROMCS high turns the Spectrum's ROM off, so the FPGA can answer with its own ROM, DivMMC style: an NMI menu to load from the SD card or download from the PC.
+- RESET and NMI buttons, and J7 with spare FPGA pins.
+
+The firmware for the new features isn't written yet.
+
 ## Planned
 
 - [x] HDMI output at 720 x 576, 50 Hz, with a boot splash
