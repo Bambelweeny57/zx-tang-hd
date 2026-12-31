@@ -314,12 +314,31 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   is 128 BASIC. The ROM's ISR can run for a moment after each LD-BYTES (it re-enables
   interrupts): it may touch a few system variables of the snapshot.
 
-## Rev 2 ideas: SD card, tape and snapshot loading (2026-12-30, not designed)
-- The user asked about loading tapes and snapshots from an SD card. Not on rev 1: the Tang's
-  microSD slot shares FPGA pins 36-39 with SB0-SB3, the address and control '245s are fixed as
-  inputs, and the ULA drives IN 0xFE (tape on bit 6), EAR isn't on the edge connector.
-- A rev 2 could do it DivMMC-style: its own SD slot on free pins, drive /ROMCS (page in our own
-  ROM) and /NMI (menu), address '245s with direction control. TouchDuino already loads tapes.
+## Rev 2 board (`hardware/kicad/rev2`, designed 2026-12-31, not ordered)
+- The user's brief: Tang moved towards the power end (left seen from behind, the Spectrum's
+  power socket side) so USB-C and the microSD slot sit at that edge and HDMI comes further in;
+  SMD '245s, every other discrete part through-hole (any GAL/PLD through-hole too); same board
+  size; hooks for downloading software to RAM from the PC, loading from SD through a file
+  select menu, reset and NMI.
+- An all-DIP rev 2 would fit (U5 under the Tang, buttons beside the end '245s) but the user
+  prefers the SMD layout as neater (2026-12-31): keep SOIC '245s and U5.
+- Scripts are rev 1's, copied and adapted (same order: gen_schematic, check_netlist, gen_pcb,
+  route_pcb, export_fab); the finger board is unchanged (rev 1's). Rev 1 stays as built.
+- Tang 3 mm left (TANG_SHIFT): outline x 0-69 (taking its 69 mm as centred on the pins, as rev
+  1 did: check with calipers), HDMI 6 mm in. Edge socket, H1/H2 as rev 1 (the case fits both).
+- SB0-SB7 moved off FPGA 36-39 (J5 1-4 left unconnected) so the Tang's own microSD slot works:
+  SB on J5 5-12, strobes J5 13-20 (as rev 1), OE_AL/AH J5 21-22, OE_D/DIR_D J6 19-20.
+  `fpga/zxhd/zxhd_rev2.cst` (not built yet) and `check_netlist.py` checks J5 and J6 against it.
+- U5 74AHCT125 (SOIC-14) at the Spectrum's 5 V, enables from FPGA 63/31/77/32 (10k pull-ups to
+  3.3 V, so off while the FPGA loads): ROMCS driven high (Spectrum ROM off: the FPGA's ROM
+  answers through U3), /NMI, /RESET (through 100R) and /WAIT low. AHCT: TTL inputs take 3.3 V.
+  /WAIT is there in case serving ROM reads through the multiplexed '245s is too slow
+  (M1: about 300 ns from /MREQ to data; reading both address groups takes about 120 ns).
+- SW1 RESET straight onto /RESET (100R). SW2 NMI to FPGA 86 (1.8 V bank, internal pull-up,
+  1k): the firmware raises /NMI and pages its ROM (the menu). J7: GND, 3V3, FPGA 76 (3.3 V),
+  85 and 84 (1.8 V only).
+- Still open: which of FPGA 36-39 is SD CLK/CMD/D0/D3 (Sipeed's schematic), which side the
+  Tang's slot is on, the firmware (ROM paging, NMI menu, SD, PC download).
 
 ## HD (started 2026-12-30)
 - Aim (user): enhance existing games' graphics on the fly, automatically, every game: no
