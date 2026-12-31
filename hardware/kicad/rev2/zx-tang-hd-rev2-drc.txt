@@ -1,12 +1,56 @@
 ** Drc report for zx-tang-hd-rev2.kicad_pcb **
-** Created on 2026-12-31T16:56:37 **
+** Created on 2026-12-31T18:00:02 **
 ** Report includes: Errors, Warnings **
 
-** Found 0 DRC violations **
+** Found 8 DRC violations **
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(0.0000 mm, 72.0000 mm): Segment on Edge.Cuts
+    @(2.7000 mm, 54.2500 mm): Segment of J7 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(0.0000 mm, 72.0000 mm): Segment on Edge.Cuts
+    @(2.7000 mm, 56.7900 mm): Segment of J7 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(0.0000 mm, 72.0000 mm): Segment on Edge.Cuts
+    @(2.7000 mm, 59.3300 mm): Segment of J7 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(0.0000 mm, 72.0000 mm): Segment on Edge.Cuts
+    @(2.7000 mm, 61.9800 mm): Rectangle of J7 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(44.0400 mm, 11.2400 mm): Segment of R7 on F.Silkscreen
+    @(44.0000 mm, 11.5000 mm): Footprint text of D1 (K)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(44.0000 mm, 11.5000 mm): Footprint text of D1 (K)
+    @(44.0400 mm, 11.5700 mm): Segment of R7 on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(0.3000 mm, 1.3400 mm): Rectangle on F.Silkscreen
+    @(69.8700 mm, 29.2500 mm): PTH pad [<no net>] of SW1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(44.0000 mm, 11.5000 mm): Footprint text of D1 (K)
+    @(43.5000 mm, 10.2000 mm): PTH pad 1 [+3V3] of R7
 
 ** Found 0 unconnected pads **
 
-** Found 0 Footprint errors **
+** Found 4 Footprint errors **
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ
+    Local override; warning
+    @(4.5000 mm, 46.0000 mm): Footprint H1
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from bill of materials' settings differ
+    Local override; warning
+    @(70.5000 mm, 46.0000 mm): Footprint H2
+[net_conflict]: No pad found for pin a5 in schematic
+    Local override; warning
+    @(37.5000 mm, 66.5000 mm): Footprint J1
+[net_conflict]: No pad found for pin b5 in schematic
+    Local override; warning
+    @(37.5000 mm, 66.5000 mm): Footprint J1
 
 ** Ignored checks **
     - Footprint has no courtyard defined

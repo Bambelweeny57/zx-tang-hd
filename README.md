@@ -133,15 +133,15 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 
 ### Rev 2 (designed, not made)
 
-![The rev 2 main board from behind: the Tang Nano moved to the left edge, four SMD '245s, U5, the RESET and NMI buttons and J7 above the edge socket](hardware/kicad/rev2/zx-tang-hd-rev2-top.png)
+![The rev 2 main board in KiCad's 3D view: the Tang Nano on its turned-pin sockets, USB-C at the left edge, four SMD '245s and U5 below it, the right-angle RESET and NMI buttons out of the right edge, J7 out of the left](hardware/kicad/rev2/zx-tang-hd-rev2-3d.png)
 
 `hardware/kicad/rev2` has the same scripts for a rev 2 main board, the same size with the same edge socket, mounting holes and finger board:
 
-- The Tang Nano is 3 mm further left, its USB-C end flush with the edge, so HDMI is 6 mm in from the other side.
+- The Tang Nano sits on 3 mm turned-pin sockets with its USB-C end (and its microSD slot, underneath) flush with the left edge, so HDMI is inside the board. Its size and pin positions come from Sipeed's drawing and 3D model, which KiCad's 3D view shows on the board (`get_tang_model.py` fetches the model).
 - The bus moves off FPGA pins 36-39, so the Tang Nano's own microSD slot can be used (pins in `fpga/zxhd/zxhd_rev2.cst`).
 - The '245s are SMD (SOIC-20); everything else is still through-hole.
 - A 74AHCT125 (U5, SOIC-14) lets the FPGA drive ROMCS, /NMI, /RESET and /WAIT. Taking ROMCS high turns the Spectrum's ROM off, so the FPGA can answer with its own ROM, DivMMC style: an NMI menu to load from the SD card or download from the PC.
-- RESET and NMI buttons, and J7 with spare FPGA pins.
+- Right-angle RESET and NMI buttons poking out of the HDMI side, so nothing plugged in behind presses them, and a right-angle J7 with spare FPGA pins out of the USB side.
 
 The firmware for the new features isn't written yet.
 

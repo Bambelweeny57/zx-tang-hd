@@ -324,8 +324,22 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   prefers the SMD layout as neater (2026-12-31): keep SOIC '245s and U5.
 - Scripts are rev 1's, copied and adapted (same order: gen_schematic, check_netlist, gen_pcb,
   route_pcb, export_fab); the finger board is unchanged (rev 1's). Rev 1 stays as built.
-- Tang 3 mm left (TANG_SHIFT): outline x 0-69 (taking its 69 mm as centred on the pins, as rev
-  1 did: check with calipers), HDMI 6 mm in. Edge socket, H1/H2 as rev 1 (the case fits both).
+- The Tang Nano 9K, from Sipeed's drawing and 3D model (dl.sipeed.com, TANG/Nano 9K, folders
+  4_Dimensional_drawing, 5_3D_file; the site's file list comes from `/_api/list?path=...`,
+  files from `/fileList/...`; copies in `D:/Github/Tools/_dl/tang9k`): PCB 70.04 x 26.02 mm,
+  1.6 thick, rows 22.86 apart 1.56 in from the sides, pin 1 2.53 mm from the USB-C end, pin 24
+  9.1 mm from the HDMI end; USB-C sticks out 1.9 mm, HDMI 3.5 mm. The microSD slot is on its
+  underside at the USB-C end. (Rev 1 took it as 69 mm centred on the pins: there the Tang
+  overhangs the right edge by 1 mm.) Its header plastic (2.54 mm) sits on the sockets.
+- Rev 2: pin 1 at x 2.54, so the Tang's USB-C end is flush with the left edge, HDMI 1.4 mm in.
+  Turned-pin sockets 3 mm tall (user, 2026-12-31): the Tang's PCB 5.54 mm up; its underside parts
+  come down to 3.0 mm above our board in the first 23 mm from the USB end (keep that clear),
+  elsewhere clear to 5.54 mm, so only flat parts go under it (R1-R8, R11 lying along x, D1, C5 an
+  axial 100n: a disc standing up is about 6.5 mm). Edge socket, H1/H2 as rev 1 (one case).
+- 3D: J5/J6 carry `3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl/.step` (make_socket_model.py,
+  freecadcmd) and J5 Sipeed's `3d/Tang_Nano_9K_3672.step` (85 MB, git-ignored: get_tang_model.py
+  fetches it). KiCad turns a model the opposite way to the usual sense: +90 in the footprint
+  gives (x, y) -> (y, -x). TANG_MODEL_AT in gen_pcb.py.
 - SB0-SB7 moved off FPGA 36-39 (J5 1-4 left unconnected) so the Tang's own microSD slot works:
   SB on J5 5-12, strobes J5 13-20 (as rev 1), OE_AL/AH J5 21-22, OE_D/DIR_D J6 19-20.
   `fpga/zxhd/zxhd_rev2.cst` (not built yet) and `check_netlist.py` checks J5 and J6 against it.
@@ -335,10 +349,13 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   /WAIT is there in case serving ROM reads through the multiplexed '245s is too slow
   (M1: about 300 ns from /MREQ to data; reading both address groups takes about 120 ns).
 - SW1 RESET straight onto /RESET (100R). SW2 NMI to FPGA 86 (1.8 V bank, internal pull-up,
-  1k): the firmware raises /NMI and pages its ROM (the menu). J7: GND, 3V3, FPGA 76 (3.3 V),
-  85 and 84 (1.8 V only).
-- Still open: which of FPGA 36-39 is SD CLK/CMD/D0/D3 (Sipeed's schematic), which side the
-  Tang's slot is on, the firmware (ROM paging, NMI menu, SD, PC download).
+  1k): the firmware raises /NMI and pages its ROM (the menu). Both right-angle PTS645VL58
+  (user: out of the HDMI-side edge, so another interface plugged in behind can't press them),
+  RESET above H2, NMI below (two don't fit on one side of it). J7 right angle out of the USB
+  edge, below H1: GND, 3V3, FPGA 76 (3.3 V), 85 (1.8 V only); four pins, a fifth hits H1.
+- Tang's microSD (its schematic 3674): 36 CLK, 37 CMD/MOSI, 38 DAT3/CS, 39 DAT0/MISO. Our extra
+  pins (63, 76, 77, 48, 49, 31, 32, 86) only go to its LCD connectors (unused here).
+- Still open: the firmware (ROM paging, NMI menu, SD, PC download).
 
 ## HD (started 2026-12-30)
 - Aim (user): enhance existing games' graphics on the fly, automatically, every game: no

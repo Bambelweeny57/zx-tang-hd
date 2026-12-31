@@ -6,3 +6,4 @@ _autosave-*
 *.kicad_prl
 erc.rpt
 __pycache__/
+3d/Tang_Nano_9K_3672.step
