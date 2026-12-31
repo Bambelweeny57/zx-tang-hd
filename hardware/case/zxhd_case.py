@@ -99,7 +99,11 @@ M3_HOLE = 3.4
 INSERT_HOLE = 4.0     # TODO for a 4.4 mm insert (check the insert maker's figure)
 POST_D = 7.0
 CB_D, CB_DEPTH = 6.4, 2.6   # the pan head's counterbore in the plate (head 5.6 x 2.4)
-BOSS_D = 7.0
+BRIDGE_LAYER = 0.3    # the counterbore opens onto the bed: above it a slot, then a square, one layer
+                      # each, so its roof bridges without support (sacrificial bridging)
+BOSS_D = 10.0         # around the 6.4 counterbore, which runs 0.6 into it: 7.0 left a 0.3 wall and the
+                      # printed boss broke off (2027-01-01)
+BOSS_X_MAX = 8.8      # but H1's trimmed here: U1's pin at board (10, 45.9), level with it on the solder side
 HDMI_PLUG = (22.0, 12.0)    # HDMI plug overmould, along z and y, with room
 USB_PLUG = (14.0, 8.5)      # USB-C plug overmould
 FINGER_SLOT_H = FINGER[2] + 2 * 0.5
@@ -248,9 +252,17 @@ def make_plate():
     # bosses onto the solder side at H1/H2, screw holes, counterbores for the heads
     for hx, hy in HOLES:
         z = bz(hy)
-        p = p.fuse(cyl_y(hx, z, BOSS_D, 0.0, PLATE_Y0 + 0.1))
+        boss = cyl_y(hx, z, BOSS_D, 0.0, PLATE_Y0 + 0.1)
+        if hx < W / 2:
+            boss = boss.common(box(IX0 + FIT, -1, z - BOSS_D, BOSS_X_MAX, PLATE_Y0 + 1, z + BOSS_D))
+        p = p.fuse(boss)
         p = p.cut(cyl_y(hx, z, M3_HOLE, -0.1, PLATE_Y1 + 0.1))
         p = p.cut(cyl_y(hx, z, CB_D, PLATE_Y1 - CB_DEPTH, PLATE_Y1 + 0.1))
+        roof = PLATE_Y1 - CB_DEPTH
+        p = p.cut(box(hx - CB_D / 2, roof - BRIDGE_LAYER, z - M3_HOLE / 2,
+                      hx + CB_D / 2, roof + 0.01, z + M3_HOLE / 2))
+        p = p.cut(box(hx - M3_HOLE / 2, roof - 2 * BRIDGE_LAYER, z - M3_HOLE / 2,
+                      hx + M3_HOLE / 2, roof + 0.01, z + M3_HOLE / 2))
     p = p.removeSplitter()
     # the inlays, in the part of the plate seen above the Spectrum
     # above the Spectrum, and above the screw heads (the stripes run into the corner)
