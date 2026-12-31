@@ -254,7 +254,15 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   card back-feeds) so it discharges, then plug USB in (it shows as COM7). On USB power the Tang
   keeps an SRAM build while the Spectrum is switched off, reset or swapped for another.
 
-## Case (planned 2026-12-29, not started)
+## Case (rev 1, started 2026-12-31: `hardware/case/zxhd_case.py`)
+- Run with freecadcmd from the repo root (2.5 min). Writes `hardware/case/zxhd-case/` (cover,
+  plate, plate inlays per colour, plunger STLs turned for printing; an assembled STEP),
+  `preview/*.png` (matplotlib: its depth sorting leaves streaks and see-through "holes"), and
+  `build/` (git-ignored: an FCStd with the board, its parts and Sipeed's Tang model).
+  It checks every case part against the board, its KiCad parts (C5's 6.7 mm disc model left out),
+  the sockets, the finger board and the Tang: "clashes: 0".
+- Rev 1's Tang sits in 3 mm turned-pin sockets too (user, 2026-12-31; its caps are low ones).
+- Placeholders marked TODO in the script wait for the user's measurements (below).
 - The user sets the edge socket's legs about 3 mm proud of the board, so the board's solder side
   is about 5-6 mm from the Spectrum's back; they will do the same on a second board with the
   long-tail sockets and the finger board, so one case fits both (makers can leave the finger
@@ -314,7 +322,7 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   is 128 BASIC. The ROM's ISR can run for a moment after each LD-BYTES (it re-enables
   interrupts): it may touch a few system variables of the snapshot.
 
-## Rev 2 board (`hardware/kicad/rev2`, designed 2026-12-31, not ordered)
+## Rev 2 board (`hardware/kicad/rev2`, designed 2026-12-31; PCBs and chips ordered 2026-12-31)
 - The user's brief: Tang moved towards the power end (left seen from behind, the Spectrum's
   power socket side) so USB-C and the microSD slot sit at that edge and HDMI comes further in;
   SMD '245s, every other discrete part through-hole (any GAL/PLD through-hole too); same board
