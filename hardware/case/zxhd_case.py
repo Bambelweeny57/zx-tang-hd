@@ -111,6 +111,11 @@ BOSS_D = 10.0         # around the 6.4 counterbore, which runs 0.6 into it: 7.0 
 BOSS_X_MAX = 8.8      # but H1's trimmed here: U1's pin at board (10, 45.9), level with it on the solder side
 HDMI_PLUG = (22.0, 12.0)    # HDMI plug overmould, along z and y, with room
 USB_PLUG = (14.0, 8.5)      # USB-C plug overmould
+# The real Tang sits further back (away from the Spectrum) than the model: the solder on its
+# header pins and the gap between pins and sockets lift it (first clamshell print, 2027-01-01).
+# So the USB-C window is this much further back (the plug needed 2 mm more below the Tang's SD
+# card), and the HDMI window is all in the back half, from the split to the back wall's inside.
+USB_BACK = 2.0
 FINGER_SLOT_H = FINGER[2] + 2 * 0.5
 BUTTON_HOLE = 3.0 + 2 * FIT
 PLUNGER_D, COLLAR_D, COLLAR_T = 3.0, 5.0, 1.0
@@ -192,10 +197,13 @@ def make_cover():
         post = cyl_y(hx, z, POST_D, IY_BACK - 0.1, -BOARD_T)
         inside.append(post.cut(cyl_y(hx, z, INSERT_HOLE, -BOARD_T + 0.1, -BOARD_T - INSERT_L - 0.5)))
     # USB-C (left wall) and HDMI (right wall) plugs
-    c = c.cut(box(OX0 - 1, USB.y - USB_PLUG[1] / 2, USB.z - USB_PLUG[0] / 2,
-                  IX0 + 0.1, USB.y + USB_PLUG[1] / 2, USB.z + USB_PLUG[0] / 2))
-    c = c.cut(box(IX1 - 0.1, HDMI.y - HDMI_PLUG[1] / 2, HDMI.z - HDMI_PLUG[0] / 2,
-                  OX1 + 1, HDMI.y + HDMI_PLUG[1] / 2, HDMI.z + HDMI_PLUG[0] / 2))
+    uy = USB.y - USB_BACK
+    c = c.cut(box(OX0 - 1, uy - USB_PLUG[1] / 2, USB.z - USB_PLUG[0] / 2,
+                  IX0 + 0.1, uy + USB_PLUG[1] / 2, USB.z + USB_PLUG[0] / 2))
+    c = c.cut(box(IX1 - 0.1, IY_BACK, HDMI.z - HDMI_PLUG[0] / 2,
+                  OX1 + 1, SPLIT_Y, HDMI.z + HDMI_PLUG[0] / 2))
+    print("USB-C window y %.2f..%.2f, HDMI window y %.2f..%.2f (back wall inside %.2f, split %.2f)"
+          % (uy - USB_PLUG[1] / 2, uy + USB_PLUG[1] / 2, IY_BACK, SPLIT_Y, IY_BACK, SPLIT_Y))
     # the finger board's slot in the back wall, on the edge connector's centre line
     c = c.cut(box(W / 2 - FINGER[0] / 2 - 0.5, OY_BACK - 1, EDGE_Z - FINGER_SLOT_H / 2,
                   W / 2 + FINGER[0] / 2 + 0.5, IY_BACK + 0.1, EDGE_Z + FINGER_SLOT_H / 2))
@@ -537,7 +545,7 @@ def main():
     render([(tris(back), grey), (tris(front), dark), (tris(pl[0]), dark), (tris(pl[1]), dark)],
            os.path.join(PREVIEW, "back.png"), 22, -125, title="from behind: USB-C left, HDMI right")
     render([(tris(back), grey), (tris(front), dark)] + inside_tris,
-           os.path.join(PREVIEW, "hdmi-side.png"), 12, -30, title="the HDMI side: the halves meet mid-plug")
+           os.path.join(PREVIEW, "hdmi-side.png"), 12, -30, title="the HDMI side: its opening all in the back half")
     render([(tris(front), dark)] + [(tris(s), rgb) for _, rgb, s in inlays],
            os.path.join(PREVIEW, "plate-front.png"), 0, 90, title="the front, from the Spectrum")
     print("done")
