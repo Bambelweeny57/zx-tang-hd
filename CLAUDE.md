@@ -282,6 +282,12 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
 - Rev 1's J5/J6 show rev 2's turned-pin socket model and J5 the Tang (paths `${KIPRJMOD}/rev2/3d/`,
   in the .kicad_pcb and gen_pcb.py), so its renders look as built (README's zx-tang-hd-top.png).
 - Rev 1's Tang sits in 3 mm turned-pin sockets too (user, 2026-12-31; its caps are low ones).
+- First clamshell print (2027-01-01): fits on three Spectrums incl. an original 48K, wedge feet
+  right on the desk. But the real Tang sits further back (away from the Spectrum) than the model
+  (solder on its header pins, a gap between pins and sockets): USB-C window moved 2 mm back
+  (USB_BACK; the plug needed 2 mm more below the SD card), HDMI window now all in the back half,
+  from the split to the back wall's inside (the front's part filled). The model's Tang stays put
+  (moving it would move the back wall, which fits).
 - First plate print (2027-01-01): the boss broke off with the slicer's support (7 mm boss round a
   6.4 counterbore that runs 0.6 into it: 0.3 wall); the walls (a rim for the cover) didn't fit
   the board; the socket notch bound (body taken as 72.64 x 9.4; measured 74 x 9.6 at its widest).
