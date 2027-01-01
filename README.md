@@ -109,7 +109,7 @@ When the Z80 strobes a memory or I/O write, the FPGA (at 67.5 MHz) reads the thr
 
 ## Hardware
 
-![The main board from behind: the Tang Nano 9K's sockets across the top, four 74LVC245s, the edge socket along the bottom](hardware/kicad/zx-tang-hd-top.png)
+![The rev 1 main board from behind, as built: the Tang Nano 9K on turned-pin sockets across the top, the four 74LVC245s' DIP sockets, the edge socket along the bottom](hardware/kicad/zx-tang-hd-top.png)
 
 Two 2-layer boards, all through-hole, in `hardware/kicad` (KiCad 10):
 
@@ -137,7 +137,7 @@ Rev 1 of the main board is built and working, so far without the finger board. F
 
 `hardware/kicad/rev2` has the same scripts for a rev 2 main board, the same size with the same edge socket, mounting holes and finger board:
 
-- The Tang Nano sits on 3 mm turned-pin sockets with its USB-C end (and its microSD slot, underneath) flush with the left edge, so HDMI is inside the board. Its size and pin positions come from Sipeed's drawing and 3D model, which KiCad's 3D view shows on the board (`get_tang_model.py` fetches the model).
+- The Tang Nano sits on 3 mm turned-pin sockets with its USB-C end (and its microSD slot, underneath) flush with the left edge, so HDMI is inside the board. Its size and pin positions come from Sipeed's drawing and 3D model, which KiCad's 3D view shows on the board (`get_tang_model.py` fetches the model and repaints it in the real board's colours: black board and chips, metal connectors). Both boards show it, and the edge socket's model (`make_edge_model.py`, from the ZXEightyZON's ZX81 socket model with its ends cut open).
 - The bus moves off FPGA pins 36-39, so the Tang Nano's own microSD slot can be used (pins in `fpga/zxhd/zxhd_rev2.cst`).
 - The '245s are SMD (SOIC-20); everything else is still through-hole.
 - A 74AHCT125 (U5, SOIC-14) lets the FPGA drive ROMCS, /NMI, /RESET and /WAIT. Taking ROMCS high turns the Spectrum's ROM off, so the FPGA can answer with its own ROM, DivMMC style: an NMI menu to load from the SD card or download from the PC.

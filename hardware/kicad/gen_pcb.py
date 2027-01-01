@@ -331,6 +331,27 @@ def main():
         p24 = fp.FindPadByNumber("24").GetPosition()
         if not (p24.x > p1.x and p24.y == p1.y):
             raise SystemExit(f"{ref} runs the wrong way: pin 1 {p1}, pin 24 {p24}")
+        # as built: 3 mm turned-pin sockets, the Tang's round-pin strips in them, the Tang (rev 2's models: rev2/get_tang_model.py)
+        ms = fp.Models()
+        ms.clear()
+        for path, at, rot in [("${KIPRJMOD}/rev2/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl", (0, 0, 0), (0, 0, 0)),
+                              ("${KIPRJMOD}/rev2/3d/Header_Turned_1x24_P2.54mm_Tang.wrl", (0, 0, 0), (0, 0, 0))] + \
+                ([("${KIPRJMOD}/rev2/3d/Tang_Nano_9K_3672.step", (1.77, -62.48, 7.13), (0, 0, 90))] if ref == "J5" else []):
+            m = pcbnew.FP_3DMODEL()
+            m.m_Filename = path
+            m.m_Offset = pcbnew.VECTOR3D(*at)
+            m.m_Rotation = pcbnew.VECTOR3D(*rot)
+            ms.push_back(m)
+    # the '245s as built: leaf sockets (make_dip_socket_model.py), the chips in them
+    for ref in ("U1", "U2", "U3", "U4"):
+        ms = board.FindFootprintByReference(ref).Models()
+        ms.clear()
+        for path, z in (("${KIPRJMOD}/3d/DIP-20_W7.62mm_Socket_Leaf.wrl", 0.0),
+                        ("${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm.step", 3.3)):
+            m = pcbnew.FP_3DMODEL()
+            m.m_Filename = path
+            m.m_Offset = pcbnew.VECTOR3D(0, 0, z)
+            ms.push_back(m)
 
     outline(board, 0, 0, W, H)
 

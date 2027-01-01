@@ -2445,6 +2445,17 @@
 			(uuid "69dc9bcc-9873-4316-a03d-c53483331d9d")
 		)
 		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/Spectrum_Edge_2x28.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
 	)
 	(footprint "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
 		(layer "F.Cu")
@@ -3109,6 +3120,17 @@
 				(xyz 0 0 0)
 			)
 		)
+		(model "${KIPRJMOD}/3d/Header_Turned_1x24_P2.54mm_Tang.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
 	)
 	(footprint "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm"
 		(layer "F.Cu")
@@ -3743,6 +3765,17 @@
 		)
 		(embedded_fonts no)
 		(model "${KIPRJMOD}/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KIPRJMOD}/3d/Header_Turned_1x24_P2.54mm_Tang.wrl"
 			(offset
 				(xyz 0 0 0)
 			)

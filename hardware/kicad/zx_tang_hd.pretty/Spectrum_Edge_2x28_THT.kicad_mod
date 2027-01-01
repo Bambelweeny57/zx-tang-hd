@@ -582,4 +582,15 @@
 		(uuid "06b52f8c-a672-4d42-9d19-05a6ed15e8df")
 	)
 	(embedded_fonts no)
+	(model "${KIPRJMOD}/3d/Spectrum_Edge_2x28.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
 )

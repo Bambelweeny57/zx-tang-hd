@@ -255,12 +255,32 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   keeps an SRAM build while the Spectrum is switched off, reset or swapped for another.
 
 ## Case (rev 1, started 2026-12-31: `hardware/case/zxhd_case.py`)
-- Run with freecadcmd from the repo root (2.5 min). Writes `hardware/case/zxhd-case/` (cover,
-  plate, plate inlays per colour, plunger STLs turned for printing; an assembled STEP),
+- A clamshell since 2027-01-01 (user's wish, instead of a plate and a box cover with closed
+  windows): the halves meet parallel to the board through the middle of the HDMI plug's opening
+  (SPLIT_Y, y -11.7), so each has U cut-outs for HDMI and USB-C; the front's walls carry a lip
+  (inner half of the wall, 1.5 mm) into a rebate in the back's (0.2 mm clear). Front = the plate
+  (bosses, socket window, wall by the board, inlays) + walls, printed face down; back = back wall
+  + walls + insert posts + button tubes + finger slot, printed on its back. Assembly: back on its
+  back, plungers in, board components down onto the posts, front on, screws from the front.
+- Run with freecadcmd from the repo root (2.5 min). Writes `hardware/case/zxhd-case/` (back,
+  front, front-test, front inlays per colour, plunger STLs turned for printing; an assembled STEP),
   `preview/*.png` (matplotlib: its depth sorting leaves streaks and see-through "holes"), and
   `build/` (git-ignored: an FCStd with the board, its parts and Sipeed's Tang model).
   It checks every case part against the board, its KiCad parts (C5's 6.7 mm disc model left out),
-  the sockets, the finger board and the Tang: "clashes: 0".
+  the sockets, the finger board and the Tang: "clashes: 0". The socket window comes from J1's
+  model (below) but is never smaller than the measured 74 x 9.6 (+0.5 all round: 75 x 10.6).
+- J1's 3D model (2027-01-01, user's wish): `hardware/kicad/make_edge_model.py` (freecadcmd) builds
+  `3d/Spectrum_Edge_2x28.wrl/.step` (and the same in rev2/3d) from the ZXEightyZON's ZX81 socket
+  STEP (zxeightyzon/footprints/zx81 edge connector): body redrawn from its profile (black),
+  one contact pair copied to all 27 positions (gold), the key where the ZX81's was (2 positions
+  added past it, 3 at the long end), slot open through both ends (cut back, as the user does),
+  body 3 mm off the solder side. DEF/USE in the .wrl, App::Link in the STEP (123 / 489 KB; a
+  link's placement replaces its object's, so the two are multiplied). In both boards' J1.
+- Rev 1's U1-U4: leaf-type DIP-20 sockets (`make_dip_socket_model.py`, freecadcmd ->
+  `3d/DIP-20_W7.62mm_Socket_Leaf.wrl/.step`, 3.3 tall) with KiCad's DIP-20 chip model on top
+  (offset z 3.3), as built (user, 2027-01-01); the case takes both from the board.
+- Rev 1's J5/J6 show rev 2's turned-pin socket model and J5 the Tang (paths `${KIPRJMOD}/rev2/3d/`,
+  in the .kicad_pcb and gen_pcb.py), so its renders look as built (README's zx-tang-hd-top.png).
 - Rev 1's Tang sits in 3 mm turned-pin sockets too (user, 2026-12-31; its caps are low ones).
 - First plate print (2027-01-01): the boss broke off with the slicer's support (7 mm boss round a
   6.4 counterbore that runs 0.6 into it: 0.3 wall); the walls (a rim for the cover) didn't fit
@@ -355,9 +375,18 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   elsewhere clear to 5.54 mm, so only flat parts go under it (R1-R8, R11 lying along x, D1, C5 an
   axial 100n: a disc standing up is about 6.5 mm). Edge socket, H1/H2 as rev 1 (one case).
 - 3D: J5/J6 carry `3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl/.step` (make_socket_model.py,
-  freecadcmd) and J5 Sipeed's `3d/Tang_Nano_9K_3672.step` (85 MB, git-ignored: get_tang_model.py
+  freecadcmd; black like the Tang's strips with V grooves between pins, silver turned pins, user
+  2027-01-01) and `3d/Header_Turned_1x24_P2.54mm_Tang` (same script): the Tang's own strips as
+  they really are, round turned pins down into the sockets and 1 mm proud of its PCB. Sipeed's
+  model has square pins stopping on the socket: get_tang_model.py removes its J5/J6 (from the
+  representation, presentation and layer lists); the case has boxes for them instead. and J5 Sipeed's `3d/Tang_Nano_9K_3672.step` (85 MB, git-ignored: get_tang_model.py
   fetches it). KiCad turns a model the opposite way to the usual sense: +90 in the footprint
   gives (x, y) -> (y, -x). TANG_MODEL_AT in gen_pcb.py.
+  get_tang_model.py also repaints it as the real board (black PCB and chips, tan caps, silver
+  USB-C/HDMI/microSD shells, gold contacts, the 40-way LCD FPC connector J4 cream with its black
+  flip-lock bar as face styles) by rewriting the STEP's styles, marked so it runs once; Sipeed's
+  original stays in `D:/Github/Tools/_dl/tang9k/step`. Its part names mislead: J4 is that FPC
+  connector, HDMI is parts "1"/"1020" with 1001-1019 its contacts.
 - SB0-SB7 moved off FPGA 36-39 (J5 1-4 left unconnected) so the Tang's own microSD slot works:
   SB on J5 5-12, strobes J5 13-20 (as rev 1), OE_AL/AH J5 21-22, OE_D/DIR_D J6 19-20.
   `fpga/zxhd/zxhd_rev2.cst` (not built yet) and `check_netlist.py` checks J5 and J6 against it.

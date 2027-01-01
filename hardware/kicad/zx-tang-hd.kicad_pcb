@@ -495,9 +495,20 @@
 			(uuid "7082f8e7-af02-4981-bf99-523a009158f8")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm_Socket.step"
+		(model "${KIPRJMOD}/3d/DIP-20_W7.62mm_Socket_Leaf.wrl"
 			(offset
 				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm.step"
+			(offset
+				(xyz 0 0 3.3)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -915,9 +926,20 @@
 			(uuid "fdf0457d-1cbe-4eee-ad78-d85166da4a19")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm_Socket.step"
+		(model "${KIPRJMOD}/3d/DIP-20_W7.62mm_Socket_Leaf.wrl"
 			(offset
 				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm.step"
+			(offset
+				(xyz 0 0 3.3)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -1335,9 +1357,20 @@
 			(uuid "432e9bc0-7d39-48cc-94e8-5d993410e55f")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm_Socket.step"
+		(model "${KIPRJMOD}/3d/DIP-20_W7.62mm_Socket_Leaf.wrl"
 			(offset
 				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm.step"
+			(offset
+				(xyz 0 0 3.3)
 			)
 			(scale
 				(xyz 1 1 1)
@@ -3602,6 +3635,17 @@
 			(uuid "9ff5b9ee-edec-463c-bc61-052f217d1d95")
 		)
 		(embedded_fonts no)
+		(model "${KIPRJMOD}/3d/Spectrum_Edge_2x28.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
 	)
 	(footprint "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm"
 		(layer "F.Cu")
@@ -4235,7 +4279,7 @@
 			(uuid "affc17ec-c6e7-40ae-8e27-b3eb064f20ea")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x24_P2.54mm_Vertical.step"
+		(model "${KIPRJMOD}/rev2/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -4244,6 +4288,28 @@
 			)
 			(rotate
 				(xyz 0 0 0)
+			)
+		)
+		(model "${KIPRJMOD}/rev2/3d/Header_Turned_1x24_P2.54mm_Tang.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KIPRJMOD}/rev2/3d/Tang_Nano_9K_3672.step"
+			(offset
+				(xyz 1.77 -62.48 7.13)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 90)
 			)
 		)
 	)
@@ -4690,7 +4756,18 @@
 			(uuid "8a9dc0d5-2ce4-4d43-b3fd-f32e03b8a932")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x24_P2.54mm_Vertical.step"
+		(model "${KIPRJMOD}/rev2/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KIPRJMOD}/rev2/3d/Header_Turned_1x24_P2.54mm_Tang.wrl"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -5562,9 +5639,20 @@
 			(uuid "42a3de48-09ba-48da-8603-c972229dd203")
 		)
 		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm_Socket.step"
+		(model "${KIPRJMOD}/3d/DIP-20_W7.62mm_Socket_Leaf.wrl"
 			(offset
 				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
+		(model "${KICAD10_3DMODEL_DIR}/Package_DIP.3dshapes/DIP-20_W7.62mm.step"
+			(offset
+				(xyz 0 0 3.3)
 			)
 			(scale
 				(xyz 1 1 1)

@@ -142,6 +142,7 @@ def mm(v):
 # header plastic's bottom at z = -4.13: so turn it -90 degrees about z and lift its plastic onto
 # the sockets.
 SOCKET_MODEL = "${KIPRJMOD}/3d/Socket_Turned_1x24_P2.54mm_H3.0mm.wrl"
+HEADER_MODEL = "${KIPRJMOD}/3d/Header_Turned_1x24_P2.54mm_Tang.wrl"   # make_socket_model.py
 TANG_MODEL = "${KIPRJMOD}/3d/Tang_Nano_9K_3672.step"
 TANG_MODEL_AT = ((1.77, -62.48, SOCKET_H + 4.13), (0, 0, 90))   # KiCad turns the model the other way: +90 here
 
@@ -149,9 +150,10 @@ TANG_MODEL_AT = ((1.77, -62.48, SOCKET_H + 4.13), (0, 0, 90))   # KiCad turns th
 def set_models(fp, with_tang):
     ms = fp.Models()
     ms.clear()
-    m = pcbnew.FP_3DMODEL()
-    m.m_Filename = SOCKET_MODEL
-    ms.push_back(m)
+    for path in (SOCKET_MODEL, HEADER_MODEL):          # the socket, the Tang's round-pin strip in it
+        m = pcbnew.FP_3DMODEL()
+        m.m_Filename = path
+        ms.push_back(m)
     if with_tang:
         m = pcbnew.FP_3DMODEL()
         m.m_Filename = TANG_MODEL
