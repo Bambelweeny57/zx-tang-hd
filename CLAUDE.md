@@ -288,6 +288,11 @@ border colour 1 was set off by the tape loader's stripes. V0.2 also reads the da
   (USB_BACK; the plug needed 2 mm more below the SD card), HDMI window now all in the back half,
   from the split to the back wall's inside (the front's part filled). The model's Tang stays put
   (moving it would move the back wall, which fits).
+- First plungers (2027-01-02): the guide tubes sat on the Tang's buttons (the same cause): tubes
+  and plungers 2 mm shorter (BUTTON_BACK; the user asked for at least 1.5). Screwed together
+  those still pressed the buttons (the Tang's top pushes the back out; the case stays as it is):
+  now 3 mm shorter, plungers 6.9 long (4 mm was too much).
+  The test front + back fit; the colour front is being printed.
 - First plate print (2027-01-01): the boss broke off with the slicer's support (7 mm boss round a
   6.4 counterbore that runs 0.6 into it: 0.3 wall); the walls (a rim for the cover) didn't fit
   the board; the socket notch bound (body taken as 72.64 x 9.4; measured 74 x 9.6 at its widest).
