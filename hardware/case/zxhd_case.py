@@ -116,6 +116,10 @@ USB_PLUG = (14.0, 8.5)      # USB-C plug overmould
 # So the USB-C window is this much further back (the plug needed 2 mm more below the Tang's SD
 # card), and the HDMI window is all in the back half, from the split to the back wall's inside.
 USB_BACK = 2.0
+# The Tang's buttons are nearer the back wall for the same reason: the first plungers' guide tubes
+# sat on the buttons (user, 2027-01-02, "at least 1.5 mm"; 2 mm still pressed them when screwed
+# together, the Tang pushing the back out: 1 mm more). Tubes and plungers this much shorter.
+BUTTON_BACK = 3.0
 FINGER_SLOT_H = FINGER[2] + 2 * 0.5
 BUTTON_HOLE = 3.0 + 2 * FIT
 PLUNGER_D, COLLAR_D, COLLAR_T = 3.0, 5.0, 1.0
@@ -167,7 +171,7 @@ IY_FRONT = TAILS                                # the cover's open edge meets th
 OX0, OX1, OZ0, OZ1 = IX0 - WALL, IX1 + WALL, IZ0 - WALL, IZ1 + WALL
 OY_BACK = IY_BACK - WALL
 PLATE_Y0, PLATE_Y1 = TAILS, TAILS + PLATE_T
-TUBE_END_Y = TANG_DY - BUTTON_TOP_N - COLLAR_T - TRAVEL   # the guide tubes end here, over the buttons
+TUBE_END_Y = TANG_DY - BUTTON_TOP_N - COLLAR_T - TRAVEL - BUTTON_BACK  # the guide tubes end here, over the buttons
 # A clamshell (user, 2027-01-01): the halves meet in a plane parallel to the board through the middle
 # of the HDMI plug's opening, so each half has a U-shaped cut-out for HDMI and one for USB-C.
 SPLIT_Y = HDMI.y
@@ -348,7 +352,7 @@ def make_plate(edge_body):
 def make_plunger():
     """A pin through the guide tube, its collar between the tube's end and the button: drop the
     two in with the back half on its back wall before the board goes in."""
-    length = (TANG_DY - BUTTON_TOP_N) - (OY_BACK - PLUNGER_OUT) - 0.3   # button top -> past the back
+    length = (TANG_DY - BUTTON_TOP_N - BUTTON_BACK) - (OY_BACK - PLUNGER_OUT) - 0.3   # button top -> past the back
     s = Part.makeCylinder(COLLAR_D / 2, COLLAR_T)
     s = s.fuse(Part.makeCylinder(PLUNGER_D / 2, length))
     return s.removeSplitter(), length
@@ -517,7 +521,7 @@ def main():
     for s, (xn, yn) in zip(pl, BUTTONS_N):
         s.rotate(V(0, 0, 0), V(1, 0, 0), 90)            # pointing -y
         p = tang_pt(xn, yn, BUTTON_TOP_N)
-        s.translate(V(p.x, p.y - 0.15, p.z))
+        s.translate(V(p.x, p.y - BUTTON_BACK - 0.15, p.z))   # where the real buttons are
     case_parts = [front, back] + [s for _, _, s in inlays] + pl
     Part.makeCompound(case_parts).exportStep(os.path.join(OUT, "zxhd-case.step"))
 
